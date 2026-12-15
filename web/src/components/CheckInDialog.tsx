@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/track";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CheckCircle2, AlertTriangle, MessageSquarePlus, X } from "lucide-react";
@@ -53,6 +54,7 @@ export function CheckInDialog({ clinicId, clinicName, initialCheckIns, locale = 
   }, []);
 
   const openModal = () => {
+    track("feedback_opened");
     setErrorMessage(null);
     dialogRef.current?.showModal();
   };
@@ -81,11 +83,13 @@ export function CheckInDialog({ clinicId, clinicName, initialCheckIns, locale = 
       });
       const json = await res.json();
       if (!res.ok) {
+        track("feedback_failed");
         setErrorMessage(json.error || (isZh ? "提交失败，请重试。" : "Could not submit check-in."));
         setSubmitting(false);
         return;
       }
       if (json.checkin) {
+        track("feedback_submitted");
         setCheckIns((prev) => [json.checkin, ...prev]);
       }
       setStatusMessage(
@@ -99,6 +103,7 @@ export function CheckInDialog({ clinicId, clinicName, initialCheckIns, locale = 
       setSubmitting(false);
       closeModal();
     } catch {
+      track("feedback_failed");
       setErrorMessage(isZh ? "网络错误，保存失败。" : "Network error while saving check-in.");
       setSubmitting(false);
     }

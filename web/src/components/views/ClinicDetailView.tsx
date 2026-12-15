@@ -122,7 +122,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
         <div className="mt-5 flex flex-wrap gap-3">
           {clinic.bookingUrl && (
             <a
-              href={clinic.bookingUrl}
+              data-action="book" href={clinic.bookingUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
@@ -137,7 +137,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
           )}
           {clinic.phone && (
             <a
-              href={`tel:${clinic.phone.replace(/[^+\d]/g, "")}`}
+              data-action="call" href={`tel:${clinic.phone.replace(/[^+\d]/g, "")}`}
               className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
                 clinic.bookingUrl
                   ? "border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
@@ -150,7 +150,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
           )}
           {clinic.website && (
             <a
-              href={clinic.website}
+              data-action="website" href={clinic.website}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50"
@@ -160,7 +160,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             </a>
           )}
           <a
-            href={mapsUrl}
+            data-action="directions" href={mapsUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"

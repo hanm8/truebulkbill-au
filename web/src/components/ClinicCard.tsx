@@ -97,14 +97,14 @@ export function ClinicCard({ clinic: c, locale = "en" }: { clinic: ClinicWithDis
         </div>
         <div className="actions">
           {c.bookingUrl ? (
-            <a href={c.bookingUrl} className="primary" target="_blank" rel="noreferrer">
+            <a data-action="book" href={c.bookingUrl} className="primary" target="_blank" rel="noreferrer">
               <CalendarCheck />
               {c.bookingProvider
                 ? t("Book via " + c.bookingProvider, "在线预约 (" + c.bookingProvider + ")")
                 : t("Book online", "在线预约")}
             </a>
           ) : c.phone ? (
-            <a className="primary" href={tel}>
+            <a className="primary" data-action="call" href={tel}>
               <Phone />
               {t("Call ", "致电 ")}
               {c.phone}
@@ -116,22 +116,22 @@ export function ClinicCard({ clinic: c, locale = "en" }: { clinic: ClinicWithDis
           )}
           <div>
             {c.bookingUrl && c.phone && (
-              <a href={tel} title={c.phone}>
+              <a data-action="call" href={tel} title={c.phone}>
                 <Phone />
                 {t("Call", "电话")}
               </a>
             )}
             {c.website && (
-              <a href={c.website} target="_blank" rel="noreferrer">
+              <a data-action="website" href={c.website} target="_blank" rel="noreferrer">
                 <Globe />
                 {t("Website", "官网")}
               </a>
             )}
-            <Link href={href + "#fees"}>
+            <Link data-action="fees" href={href + "#fees"}>
               <MessageCircle />
               {t("Verify gap", "核实费用")}
             </Link>
-            <a href={map} target="_blank" rel="noreferrer">
+            <a data-action="directions" href={map} target="_blank" rel="noreferrer">
               <Navigation />
               {t("Map", "导航")}
             </a>

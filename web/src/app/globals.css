@@ -1278,3 +1278,14 @@ body:has(dialog:modal) {
     aspect-ratio: 16 / 9;
   }
 }
+
+.fast-options{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.fast-options button{border:1px solid #abc9bd;border-radius:24px;background:white;color:#175743;font-size:.81rem;font-weight:700;min-height:44px;padding:0 12px}
+.fast-options button[aria-pressed=true]{color:white;background:#075f4d;border-color:#075f4d}
+.fast-options button[aria-pressed=true]::before{content:"✓ "}
+.results [inert]{opacity:.45;pointer-events:none}
+@media(max-width:480px){
+  .fast-options button{font-size:.75rem;padding:0 8px;flex:1 0 auto}
+  .clinic-card-body{gap:.6rem}
+  .clinic-grid-container{padding:.9rem}
+}

@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/track";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -93,6 +94,11 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       : [];
   const category = categories.find(([key]) => key === filters.category)!;
   const change = (next: Partial<typeof defaults>) => {
+    const key = Object.keys(next)[0];
+    if (key !== "state" || next.state) track("filter_changed", {
+      filter:key==="onlineBookingOnly"?"booking":key==="weekendOnly"?"weekend":"other",
+      value:key==="onlineBookingOnly" || key==="weekendOnly" ? (next[key]?"on":"off") : undefined
+    });
     setFilters((old) => ({ ...old, ...next }));
     setLimit(36);
   };
@@ -109,20 +115,24 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
     setSuggest(false);
     setExpand(false);
     setHighlight(-1);
+    track("search_submitted");
     setSubmit((n) => n + 1);
     results.current?.focus({ preventScroll: true });
     results.current?.scrollIntoView({ block: "start" });
   };
   const choose = ([name, state]: string[]) => {
+    track("suggestion_selected");
     edit(name + " " + state);
     showResults();
   };
   const locate = () => {
     setSuggest(false);
+    track("location_requested");
     const id = ++geoId.current;
     const failed = () => {
       if (id !== geoId.current) return;
       setLocating(false);
+      track("location_failed");
       setLocationError(
         t("Location unavailable. Enter your suburb or postcode instead.", "无法获取定位，请输入城区或邮编。"),
       );
@@ -135,6 +145,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       ({ coords }) => {
         if (id !== geoId.current) return;
         setLocating(false);
+        track("location_resolved");
         setCoords({ lat: coords.latitude, lng: coords.longitude });
         change({ state: "" });
         setQuery("");
@@ -146,7 +157,11 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
   };
 
   useEffect(() => {
-    if (!submit && !query && filters === defaults && !coords && limit === initialClinics.length) return;
+    if (!submit && !query && filters === defaults && !coords && limit === initialClinics.length) {
+      setLoading(false);
+      setResult({results:initialClinics,total:initialTotal});
+      return;
+    }
     const abort = new AbortController();
     setLoading(true);
     setError("");
@@ -166,9 +181,13 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
           const response = await fetch("/api/clinics?" + params, { signal: abort.signal });
           if (!response.ok) throw new Error();
           const next: Result = await response.json();
-          if (!abort.signal.aborted) setResult(next);
+          if (!abort.signal.aborted) {
+            setResult(next);
+            track("results_loaded", {range:next.total===0?"zero":next.total===1?"one":next.total<=5?"2-5":next.total<=20?"6-20":"21+"});
+          }
         } catch {
           if (!abort.signal.aborted) {
+            track("search_failed");
             setError(zh ? "暂时无法加载结果，请重新搜索。" : "Unable to load results. Please search again.");
             setResult({ results: [], total: 0 });
           }
@@ -182,12 +201,13 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, filters, coords, limit, zh, submit, initialClinics.length]);
+  }, [query, filters, coords, limit, zh, submit, initialClinics, initialTotal]);
 
   // When Map view is active, fetch ALL matching clinic coordinates (mode=map) so cluster numbers match total 1:1
   useEffect(() => {
     if (!map) return;
     const abort = new AbortController();
+    setMapPins(null);
     setMapLoading(true);
     const params = new URLSearchParams({ mode: "map" });
     if (query.trim()) params.set("q", query.trim());
@@ -213,7 +233,20 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
     return () => abort.abort();
   }, [map, query, filters, coords, submit]);
 
+  const refine = () => {
+    track("search_edited");
+    const input = document.getElementById("clinic-search-input") as HTMLInputElement | null;
+    input?.focus({preventScroll:true});
+    input?.select();
+    input?.scrollIntoView({block:"center"});
+  };
+  const clearExtras = () => {
+    track("filters_cleared");
+    setLimit(36);
+    setFilters(old=>({...defaults, category:old.category, bulkOnly:old.category==="gp" && old.bulkOnly}));
+  };
   const reset = () => {
+    track("search_reset");
     edit("");
     setFilters({ ...defaults, category: "all", bulkOnly: false });
     setSuggest(false);
@@ -269,7 +302,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
                     edit(e.target.value);
                     setSuggest(true);
                   }}
-                  onFocus={() => setSuggest(true)}
+                  onFocus={() => {track("search_started");setSuggest(true)}}
                   onBlur={() => {
                     setSuggest(false);
                     setHighlight(-1);
@@ -475,11 +508,11 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
               </p>
             </div>
             <div className="switch">
-              <button aria-pressed={!map} onClick={() => setMap(false)}>
+              <button aria-pressed={!map} onClick={() => {track("view_changed",{mode:"list"});setMap(false)}}>
                 <List size={17} aria-hidden />
                 {t("List", "列表")}
               </button>
-              <button aria-pressed={map} onClick={() => setMap(true)}>
+              <button aria-pressed={map} onClick={() => {track("view_changed",{mode:"map"});setMap(true)}}>
                 <MapIcon size={17} aria-hidden />
                 {t("Map", "地图")}
               </button>
@@ -497,7 +530,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
               </button>
             )}
             {features
-              .filter(([key]) => filters[key] && !(key === "bulkOnly" && filters.category === "gp"))
+              .filter(([key]) => key !== "weekendOnly" && key !== "onlineBookingOnly" && filters[key] && !(key === "bulkOnly" && filters.category === "gp"))
               .map(([key, en, cn]) => (
                 <button key={key} onClick={() => change({ [key]: false })}>
                   {t(en, cn)}
@@ -517,7 +550,12 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
               </button>
             )}
           </div>
-          <div aria-busy={loading} className="grid gap-4">
+          <div className="fast-options">
+            <button type="button" onClick={refine}>{t("Edit search","修改搜索")}</button>
+            <button type="button" aria-pressed={filters.onlineBookingOnly} onClick={()=>change({onlineBookingOnly:!filters.onlineBookingOnly})}>{t("Online booking only","仅可网约")}</button>
+            <button type="button" aria-pressed={filters.weekendOnly} onClick={()=>change({weekendOnly:!filters.weekendOnly})}>{t("Weekends","周末营业")}</button>
+          </div>
+          <div aria-busy={loading} inert={loading || locating} className="grid gap-4">
             {!result.results.length ? (
               <div className="empty" role="status">
                 {error ||
@@ -525,7 +563,10 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
                     "No matches. Try another postcode or clear the filters.",
                     "未找到结果，请尝试其他邮编或清除筛选。",
                   )}
-                <button onClick={reset}>{t("Reset filters", "清除筛选")}</button>
+                {error ? <button onClick={showResults}>{t("Retry","重试")}</button> :
+                  (filters.onlineBookingOnly || filters.weekendOnly || filters.chineseOnly || filters.state) ?
+                    <button onClick={clearExtras}>{t("Keep search, clear extra filters","保留搜索并清除附加筛选")}</button> :
+                    <button onClick={refine}>{t("Change search","修改搜索")}</button>}
               </div>
             ) : map ? (
               <ClinicMap
@@ -540,7 +581,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
             )}
           </div>
           {result.total > limit && limit < 120 && (
-            <button className="more" disabled={loading} onClick={() => setLimit(Math.min(limit + 36, 120))}>
+            <button className="more" disabled={loading} onClick={() => {track("more_requested");setLimit(Math.min(limit + 36, 120))}}>
               {t("Show more clinics", "显示更多诊所")}
             </button>
           )}

@@ -452,7 +452,7 @@ export function ClinicMap({
               <span>{isZh ? "展开 Google 交互地图" : "Open Interactive Google Map"}</span>
             </button>
             <a
-              href={externalGoogleMapsUrl}
+              data-action="directions" href={externalGoogleMapsUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
