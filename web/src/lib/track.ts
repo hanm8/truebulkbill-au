@@ -7,6 +7,19 @@ type Payload = Fields & { event: Metric; sid: string };
 let queue: Payload[] = [];
 let timer: number | undefined;
 
+// Explicit operator opt-out survives navigation, new tabs and browser restarts.
+// Store only a local suppression flag. Never mark an ordinary visit as a known bot.
+function testing() {
+  const params = new URLSearchParams(location.search);
+  const qa = params.get("qa");
+  try {
+    if (qa === "1") window.localStorage?.setItem("tbb.exclude", "1");
+    if (qa === "0") window.localStorage?.removeItem("tbb.exclude");
+    if (window.localStorage?.getItem("tbb.exclude") === "1") return true;
+  } catch { /* URL-based suppression also works without storage. */ }
+  return /[?&](qa|test)=/i.test(location.search);
+}
+
 function flush() {
   if (!queue.length) return;
   window.clearTimeout(timer);
@@ -15,6 +28,7 @@ function flush() {
   const batch = queue;
   queue = [];
   timer = undefined;
+  if (testing()) return;
   try {
     void fetch("/api/metrics", {
       method: "POST",
@@ -53,8 +67,8 @@ export function track(event: Metric, fields: Fields = {}) {
       navigator.doNotTrack === "1" ||
       ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl) ||
       navigator.webdriver ||
-      /bot|spider|crawler|headless/i.test(navigator.userAgent) ||
-      /[?&](qa|test)=/i.test(location.search)
+      /bot|spider|crawler|headless|playwright|lighthouse|pagespeed|screenshot|synthetic|pingdom|chatgpt-user|claude-user|perplexity-user/i.test(navigator.userAgent) ||
+      testing()
     )
       return;
     const now = Date.now();
@@ -65,6 +79,8 @@ export function track(event: Metric, fields: Fields = {}) {
         ? "direct"
         : host === location.hostname
           ? "internal"
+          : /(^|\.)(chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|perplexity\.ai)$/.test(host)
+            ? "ai"
           : /(^|\.)google\.com(\.au)?$/.test(host)
             ? "google"
             : /(^|\.)bing\.com$/.test(host)

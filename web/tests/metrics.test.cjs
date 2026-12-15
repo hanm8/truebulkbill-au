@@ -131,3 +131,66 @@ test("new fee pages report a broad context without suburb, price or patient data
   }
   assert(!/3163|glen-huntly|private-place|child|healthCare|rebate/i.test(JSON.stringify(calls)));
 });
+
+test("operator opt-out survives navigation and fresh tabs, while automated visits are dropped", () => {
+  const sent = [];
+  const flags = new Map();
+  const location = { hostname: "truebulkbill.com.au", pathname: "/", search: "?qa=1" };
+  const navigator = { userAgent: "Browser" };
+  const open = () => compile("src/lib/track.ts", {
+    location, navigator, innerWidth: 1200,
+    document: { referrer: "https://chatgpt.com/c/private", removeEventListener() {} },
+    window: { clearTimeout() {}, removeEventListener() {}, localStorage: {
+      getItem: k => flags.get(k), setItem: (k,v) => flags.set(k,v), removeItem: k => flags.delete(k),
+    } },
+    fetch: async (_url, opt) => sent.push(JSON.parse(opt.body)),
+  });
+  open().track("$pageview");
+  location.search = "";
+  open().track("clinic_action_clicked", { action: "book" });
+  assert.equal(sent.length, 0);
+  location.search = "?qa=0";
+  open().track("$pageview");
+  location.search = "";
+  for (const agent of ["Chrome-Lighthouse", "ChatGPT-User", "HeadlessChrome", "Googlebot"]) {
+    navigator.userAgent = agent;
+    open().track("$pageview");
+  }
+  assert.equal(sent.length, 0);
+  navigator.userAgent = "Browser";
+  open().track("$pageview");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].source, "ai");
+  assert.ok(!JSON.stringify(sent).includes("private"));
+});
+
+test("count only production lookups, without patient details or web session identifiers", async () => {
+  const callbacks = [], calls = [];
+  const env = { POSTHOG_PROJECT_TOKEN: "mock", VERCEL_ENV: "production" };
+  const { countLookup } = compile("src/lib/agent-usage.ts", {
+    require: () => ({ after: fn => callbacks.push(fn) }),
+    process: { env },
+    fetch: async (url, opt) => calls.push(JSON.parse(opt.body).batch[0]),
+  });
+  const request = (headers = {}, host = "truebulkbill.com.au") =>
+    new Request("https://" + host + "/api/agent/clinics?q=SecretLocation", {headers});
+  const result = { total: 1, results: [{ name: "SecretClinic" }] };
+  for (const headers of [{dnt:"1"},{"sec-gpc":"1"},{"x-directory-test":"1"},{"user-agent":"Googlebot"},{"purpose":"prefetch"}]) {
+    countLookup(request(headers), "rest_post", result);
+  }
+  countLookup(request({}, "preview.example"), "rest_get", result);
+  env.VERCEL_ENV = "preview";
+  countLookup(request(), "mcp", result);
+  env.VERCEL_ENV = "production";
+  assert.equal(callbacks.length, 0);
+  countLookup(request({"user-agent":"TrueBulkBill-Clinic-Search/1.1"}), "rest_post", result);
+  countLookup(request(), "mcp", {total:0,alternatives:["SecretArea"]});
+  countLookup(request({"user-agent":"ChatGPT-User"}), "rest_get", {total:0});
+  assert.equal(calls.length, 0);
+  await Promise.all(callbacks.map(fn => fn()));
+  assert.deepEqual(calls.map(c => [c.event,c.properties.transport,c.properties.client_hint,c.properties.outcome]), [
+    ["directory_lookup","rest_post","skill","matched"], ["directory_lookup","mcp","unknown","ambiguous"],
+    ["directory_lookup","rest_get","chatgpt","empty"],
+  ]);
+  assert.doesNotMatch(JSON.stringify(calls), /Secret|session_id|user-agent|ChatGPT-User|clinicUrl/);
+});

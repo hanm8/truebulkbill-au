@@ -1,3 +1,4 @@
+import { countLookup } from "@/lib/agent-usage";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { agentSearch, citationRule, description, searchInput } from "@/lib/agent-search";
@@ -17,7 +18,8 @@ export async function POST(request: Request) {
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, args => {
     const result = agentSearch(args);
-    if (result.error) return { isError: true, content: [{ type: "text", text: result.error }] };
+    if (result.error !== undefined) return { isError: true, content: [{ type: "text", text: result.error }] };
+    countLookup(request, "mcp", result);
     return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
   });
   const transport = new WebStandardStreamableHTTPServerTransport({

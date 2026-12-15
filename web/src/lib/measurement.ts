@@ -1,6 +1,7 @@
 // Closed vocabulary shared with the server. Never forward arbitrary strings.
 export const events = [
   "$pageview",
+  "finder_interaction",
   "search_started",
   "search_submitted",
   "suggestion_selected",
@@ -43,7 +44,7 @@ export const dimensions = {
   ],
   locale: ["en", "zh"],
   device: ["mobile", "desktop"],
-  source: ["google", "bing", "duckduckgo", "direct", "internal", "other"],
+  source: ["google", "bing", "duckduckgo", "direct", "internal", "ai", "other"],
   action: ["book", "call", "website", "directions", "fees", "details"],
   placement: ["card", "detail", "map", "other"],
   position: ["1", "2", "3", "4-10", "11+"],

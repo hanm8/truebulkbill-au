@@ -88,8 +88,8 @@ export function PrivacyView({ locale }: { locale: Locale }) {
         <section className="space-y-2">
           <h2 className="text-lg font-bold text-slate-900">{isZh ? "网站使用统计" : "Directory analytics"}</h2>
           <p>{isZh
-            ? "我们使用美国托管的 PostHog 了解搜索和联系诊所的流程。本站服务器只转发随机会话编号、页面类型、语言、设备类别、来源类别、粗略的结果数量和操作（如查看卡片、点击预约、尝试拨号和提交反馈）。不转发访客 IP、诊所名称、搜索内容、位置、反馈内容或完整网址。无录屏或统计 Cookie。刷新页面或闲置 30 分钟后编号更新。可开启浏览器 GPC 或 DNT 退出。"
-            : "We use US-hosted PostHog to improve directory navigation. Our server forwards a random session ID, page type, language, device and referral categories, grouped result counts and actions such as viewing cards, clicking booking or call links and submitting feedback. We omit visitor IP addresses, clinic names, searches, locations, feedback contents and full URLs from analytics. We use no analytics cookies or session recordings. The ID resets on reload or after 30 minutes of inactivity. We respect Global Privacy Control and Do Not Track."}</p>
+            ? "我们使用美国托管的 PostHog 了解搜索和联系诊所的流程。本站服务器只转发随机会话编号、页面类型、语言、设备类别、来源类别、粗略的结果数量和操作（如查看卡片、点击预约、尝试拨号和提交反馈）。我们只记录页面是否有过操作，不记录按键或点击位置。接口查询按调用方式、粗略客户端类型和结果状态单独计数。测试人员可在本机保存停用统计的设置。不转发访客 IP、诊所名称、搜索内容、位置、反馈内容或完整网址。无录屏或统计 Cookie。刷新页面或闲置 30 分钟后编号更新。可开启浏览器 GPC 或 DNT 退出。"
+            : "We use US-hosted PostHog to improve directory navigation. Our server forwards a random session ID, page type, language, device and referral categories, grouped result counts and actions such as viewing cards, clicking booking or call links and submitting feedback. We record a first interaction without recording keys or tap positions. We count API searches separately by access method, broad client type and outcome. Testers can store an opt-out preference locally. We omit visitor IP addresses, clinic names, searches, locations, feedback contents and full URLs from analytics. We use no analytics cookies or session recordings. The ID resets on reload or after 30 minutes of inactivity. We respect Global Privacy Control and Do Not Track."}</p>
         </section>
 
         <section className="space-y-2">

@@ -1,3 +1,4 @@
+import { countLookup } from "@/lib/agent-usage";
 import { agentSearch, searchInput } from "@/lib/agent-search";
 
 export async function POST(request: Request) {
@@ -30,7 +31,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid search. See /AGENTS.md.", fields: input.error.issues.map(i => i.path[0] ?? "body") }, { status: 400, headers });
   }
   const data = agentSearch(input.data);
-  return Response.json(data, { status: "error" in data ? 400 : 200, headers });
+  if (data.error !== undefined) return Response.json(data, { status: 400, headers });
+  countLookup(request, "rest_post", data);
+  return Response.json(data, { headers });
 }
 
 // Link-only clients can read public area results. Keep personal filters out of URLs.
@@ -45,5 +48,8 @@ export function GET(request: Request) {
     [k, k === "limit" || k === "radiusKm" ? Number(v) : v]
   )));
   if (!input.success) return Response.json({ error: "Invalid search. See /AGENTS.md." }, { status: 400, headers });
-  return Response.json(agentSearch(input.data), { headers });
+  const data = agentSearch(input.data);
+  if (data.error !== undefined) return Response.json(data, { status: 400, headers });
+  countLookup(request, "rest_get", data);
+  return Response.json(data, { headers });
 }

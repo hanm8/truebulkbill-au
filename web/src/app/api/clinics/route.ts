@@ -1,3 +1,4 @@
+import { countLookup } from "@/lib/agent-usage";
 import { directoryAttribution } from "@/lib/directory-attribution";
 import { NextRequest, NextResponse } from "next/server";
 import { searchClinics } from "@/lib/clinics";
@@ -9,7 +10,7 @@ function option<T extends string>(value: string | null, allowed: readonly T[]) {
 }
 
 export async function GET(request: NextRequest) {
-  return respond(new URL(request.url).searchParams);
+  return respond(new URL(request.url).searchParams, false, request);
 }
 
 export async function POST(request: NextRequest) {
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
   return respond(new URLSearchParams(body), true);
 }
 
-function respond(searchParams: URLSearchParams, isPrivate = false) {
+function respond(searchParams: URLSearchParams, isPrivate = false, request?: Request) {
   const q = searchParams.get("q") || searchParams.get("suburb") || undefined;
   const state = searchParams.get("state") || undefined;
   const category = searchParams.get("category") || undefined;
@@ -99,6 +100,8 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
     limit: Number.isFinite(limit) ? limit : 40,
   });
 
+  // The website uses POST. Only public GET lookups belong in API usage.
+  if (request && (q?.trim() || (lat !== undefined && lng !== undefined))) countLookup(request, "directory_get", data);
   const payload = isMapMode
     ? {
         total: data.total,

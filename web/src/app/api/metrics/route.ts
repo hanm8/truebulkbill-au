@@ -42,11 +42,13 @@ export async function POST(req: Request) {
   const empty = () => new Response(null, { status: 204 });
   if (
     !key ||
+    (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") ||
+    !/^(www\.)?truebulkbill\.com\.au$/.test(new URL(req.url).hostname) ||
     host !== "https://us.i.posthog.com" ||
     req.headers.get("origin") !== new URL(req.url).origin ||
     req.headers.get("sec-gpc") === "1" ||
     req.headers.get("dnt") === "1" ||
-    /bot|spider|crawler|headless|playwright/i.test(req.headers.get("user-agent") || "") ||
+    /bot|spider|crawler|headless|playwright|lighthouse|pagespeed|screenshot|synthetic|pingdom|chatgpt-user|claude-user|perplexity-user/i.test(req.headers.get("user-agent") || "") ||
     !req.headers.get("content-type")?.startsWith("application/json") ||
     Number(req.headers.get("content-length") || Infinity) > 6144
   )
