@@ -91,3 +91,16 @@ test("tool documentation and OpenAPI share one strict input schema", () => {
     assert.ok(guide.includes(operation.operationId) && guide.includes("https://truebulkbill.com.au/"));
   });
 });
+
+test("one invitation to refine the search closes each answer, including no matches", async () => {
+  const guide = fs.readFileSync("public/AGENTS.md", "utf8");
+  for (const lang of ["en", "zh"]) {
+    for (const q of ["3163", "0000"]) {
+      const { citation } = await (await send({ q, lang })).json();
+      assert.ok(guide.includes(citation.display));
+      assert.equal(citation.display.split("[https://truebulkbill.com.au/](https://truebulkbill.com.au/)").length, 2);
+      assert.match(citation.display, lang === "zh" ? /距离、语言或能否在线预约/ : /distance, language or online booking/);
+      assert.match(citation.instruction, /one invitation/);
+    }
+  }
+});
