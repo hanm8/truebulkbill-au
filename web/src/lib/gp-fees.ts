@@ -1,6 +1,16 @@
 import type { Clinic, DatasetStats, SuburbSummary } from "./clinics";
 
-export type ClinicConfirmation = {
+// Only dated, reviewed rules or an active clinic confirmation can describe a group.
+export type GPConditions = {
+  childUnder?: number | null;
+  pension?: boolean;
+  healthCare?: boolean;
+  dva?: boolean;
+  dvaGold?: boolean;
+  weekdaysOnly?: boolean;
+  selectedDoctors?: boolean;
+};
+export type ClinicConfirmation = GPConditions & {
   billing: "all" | "private" | "conditional";
   standardFee: number | null;
   newPatients: "yes" | "no" | "unknown";
@@ -18,11 +28,14 @@ export type GPEvidence = {
   feeUrl?: string;
   policy?: { en: string; zh: string };
   confirmation?: ClinicConfirmation;
+  conditions?: GPConditions;
 };
 type SnapshotRow = GPEvidence & {
   key: string;
   name: string;
   slug: string;
+  dvaGold?: boolean;
+  prefill?: GPConditions & { billing?: string };
   aliases?: string[];
   additional?: boolean;
   address: string;
@@ -35,6 +48,51 @@ type SnapshotRow = GPEvidence & {
   bookingUrl?: string;
 };
 type Snapshot = { governmentAsOf: string; practices: SnapshotRow[] };
+
+function publicConditions(rules: GPConditions): GPConditions {
+  const { childUnder, pension, healthCare, dva, weekdaysOnly, selectedDoctors } = rules;
+  return { childUnder, pension, healthCare, dva, weekdaysOnly, selectedDoctors };
+}
+
+export const billingOptions = ["general", "conditional", "review", "private"] as const;
+export const visitorOptions = ["child", "age16", "pension", "healthCare", "dva"] as const;
+export const sourceOptions = ["clinic", "matched", "government", "website"] as const;
+export type BillingOption = (typeof billingOptions)[number];
+export type VisitOption = (typeof visitorOptions)[number];
+export type EvidenceOption = (typeof sourceOptions)[number];
+export type BillingCounts = Record<BillingOption | "all", number>;
+
+export function billingGroup(e?: GPEvidence): BillingOption {
+  const state = e?.confirmation?.billing ?? e?.state;
+  if (state === "private" || state === "conditional" || state === "review") return state;
+  if (state === "all" || state === "consistent" || state === "government_only" || state === "clinic_only")
+    return "general";
+  return "review";
+}
+
+export function sourceMatches(e: GPEvidence | undefined, source: EvidenceOption) {
+  if (!e) return false;
+  if (source === "clinic") return !!e.confirmation;
+  if (source === "government") return e.government;
+  if (source === "matched")
+    return (
+      e.government && !!e.feeUrl && e.state === "consistent" && (!e.confirmation || e.confirmation.billing === "all")
+    );
+  return !!e.feeUrl;
+}
+
+// Compare public policy groups, never dates of birth or Medicare numbers.
+// DVA policies are a separate benefit and cannot be inferred from Medicare alone.
+export function visitMatches(e: GPEvidence | undefined, visit: VisitOption, weekend = false) {
+  const group = billingGroup(e);
+  if (group === "general") return visit !== "dva";
+  if (group !== "conditional") return false;
+  const rules = e?.confirmation ?? e?.conditions;
+  if (!rules || (weekend && rules.weekdaysOnly)) return false;
+  if (visit === "child" || visit === "age16") return (rules.childUnder ?? 0) >= (visit === "child" ? 16 : 17);
+  if (visit === "dva") return rules.dva === true || rules.dvaGold === true;
+  return rules[visit] === true;
+}
 
 const labels: Record<GPSource | "all", [string, string]> = {
   consistent: ["Bulk billing listed", "官网与政府均列出全额结算"],
@@ -134,7 +192,7 @@ export function currentGP<T extends Clinic>(clinic: T, now = Date.now()): T {
   const evidence: GPEvidence = {
     ...old,
     ...(expired ? { confirmation: undefined } : {}),
-    ...(stale ? { state: "review", policy: undefined } : {}),
+    ...(stale ? { state: "review", policy: undefined, conditions: undefined } : {}),
   };
   const unrestricted = evidence.confirmation
     ? evidence.confirmation.billing === "all"
@@ -178,6 +236,10 @@ export function applyGPFees(
       checkedAt: info?.checkedAt,
       feeUrl: info?.feeUrl,
       policy: fresh ? info?.policy : undefined,
+      conditions:
+        fresh && info?.state === "conditional" && info.prefill?.billing === "conditional" && info.policy
+          ? { ...publicConditions(info.prefill), dvaGold: info.dvaGold }
+          : undefined,
       confirmation,
     };
     const unrestricted = confirmation

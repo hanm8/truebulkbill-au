@@ -200,3 +200,149 @@ test("only an approved and current clinic policy takes priority over independent
   assert.equal(expired.gpEvidence.policy, undefined);
   assert.equal(expired.billingBadge, "Confirm fees first");
 });
+
+test("nearby GP search stays nearest first at 25 km, with counts before pagination", () => {
+  const params = { q: "Glen Huntly VIC 3163", category: "gp" };
+  const full = searchClinics({ ...params, radiusKm: 25, limit: 5000 });
+  const first = searchClinics({ ...params, limit: 2 });
+  assert.equal(first.total, full.results.length);
+  assert.deepEqual(first.results, full.results.slice(0, 2));
+  assert(first.total > first.localCount);
+  assert(full.results.every((c, i, a) => c.distanceKm <= 25 && (!i || c.distanceKm >= a[i - 1].distanceKm)));
+  assert.deepEqual(first.billingCounts, full.billingCounts);
+  assert.equal(first.billingCounts.all, first.total);
+  assert.equal(
+    gp.billingOptions.reduce((sum, k) => sum + first.billingCounts[k], 0),
+    first.total,
+  );
+  for (const billing of gp.billingOptions) {
+    const view = searchClinics({ ...params, billing, limit: 3 });
+    assert.equal(view.total, full.billingCounts[billing]);
+    assert.deepEqual(view.billingCounts, full.billingCounts);
+    assert(view.results.every((r) => gp.billingGroup(r.gpEvidence) === billing));
+  }
+  const local = searchClinics({ ...params, localOnly: true });
+  assert(local.results.every((c) => c.suburb.toLowerCase() === "glen huntly"));
+  assert.equal(local.total, full.localCount);
+  const postal = searchClinics({ q: "3163", category: "gp", localOnly: true });
+  assert(postal.results.some((c) => c.suburb === "Carnegie"));
+  assert(postal.results.every((c) => c.postcode === "3163"));
+  assert(postal.postcodeAreas.some((a) => a[0] === "Murrumbeena"));
+});
+
+test("only clear GP rules may match the chosen card, child's age or weekend", () => {
+  const group = {
+    state: "conditional",
+    government: false,
+    conditions: { childUnder: 16, pension: true, weekdaysOnly: true },
+  };
+  assert.equal(gp.visitMatches(group, "child"), true);
+  assert.equal(gp.visitMatches(group, "age16"), false);
+  assert.equal(gp.visitMatches({ ...group, conditions: { childUnder: 17 } }, "age16"), true);
+  assert.equal(gp.visitMatches({ ...group, conditions: { childUnder: 12 } }, "child"), false);
+  assert.equal(gp.visitMatches(group, "pension"), true);
+  assert.equal(gp.visitMatches(group, "healthCare"), false);
+  assert.equal(gp.visitMatches(group, "pension", true), false);
+  assert.equal(gp.visitMatches({ ...group, conditions: { dvaGold: true } }, "dva"), true);
+  assert.equal(gp.visitMatches({ ...group, state: "government_only", government: true }, "dva"), false);
+  assert.equal(gp.visitMatches({ ...group, state: "review" }, "child"), false);
+  assert.equal(gp.visitMatches({ ...group, state: "private" }, "child"), false);
+  assert.equal(gp.visitMatches({ ...group, conditions: undefined }, "child"), false);
+  assert.equal(gp.visitMatches(undefined, "pension"), false);
+  const official = { ...group, confirmation: { billing: "conditional", healthCare: true } };
+  assert.equal(gp.billingGroup(official), "conditional");
+  assert.equal(gp.visitMatches(official, "healthCare"), true);
+  assert.equal(gp.visitMatches(official, "pension"), false);
+  assert.equal(gp.sourceMatches(official, "clinic"), true);
+  assert.equal(gp.sourceMatches(group, "clinic"), false);
+  assert.equal(gp.sourceMatches({ ...group, government: true, state: "consistent" }, "matched"), false);
+  assert.equal(
+    gp.sourceMatches(
+      { ...group, government: true, state: "consistent", feeUrl: "https://example.org/fees" },
+      "matched",
+    ),
+    true,
+  );
+});
+
+test("reviewed website rules expire and never become clinic endorsements", () => {
+  const data = {
+    key: "test-01",
+    name: "Example",
+    slug: "example",
+    postcode: "3163",
+    government: false,
+    state: "conditional",
+    checkedAt: "2026-12-15",
+    policy: { en: "Under 16", zh: "未满16岁" },
+    prefill: { billing: "conditional", childUnder: 16, unreviewedField: "exclude" },
+    dvaGold: true,
+  };
+  const items = [{ name: data.name, slug: data.slug, postcode: data.postcode, category: "gp", state: "VIC" }];
+  const now = Date.parse("2026-12-15T01:00:00Z");
+  const add = (changes) =>
+    gp.applyGPFees(
+      items,
+      [],
+      lib.DATASET_STATS,
+      { governmentAsOf: data.checkedAt, practices: [{ ...data, ...changes }] },
+      {},
+      now,
+    ).clinics[0];
+  const active = add({});
+  assert.equal(gp.visitMatches(active.gpEvidence, "child"), true);
+  assert.equal(gp.visitMatches(active.gpEvidence, "dva"), true);
+  assert.equal(gp.sourceMatches(active.gpEvidence, "clinic"), false);
+  assert(!JSON.stringify(active).includes("unreviewedField"));
+  assert.equal(add({ policy: undefined }).gpEvidence.conditions, undefined);
+  assert.equal(add({ prefill: {} }).gpEvidence.conditions, undefined);
+  const expired = gp.currentGP(active, Date.parse("2027-01-29T00:00:00Z"));
+  assert.equal(gp.billingGroup(expired.gpEvidence), "review");
+  assert.equal(expired.gpEvidence.conditions, undefined);
+  assert.equal(gp.visitMatches(expired.gpEvidence, "child"), false);
+});
+
+test("map and list use the same combined GP filters and reject unknown options", async () => {
+  const route = compileModule("src/app/api/clinics/route.ts", (path) =>
+    path === "next/server" ? { NextResponse: Response } : path.endsWith("gp-fees") ? gp : lib,
+  );
+  function submit(fields) {
+    return route.POST(
+      new Request("https://truebulkbill.com.au/api/clinics", { method: "POST", body: new URLSearchParams(fields) }),
+    );
+  }
+  const values = {
+    q: "Glen Huntly VIC 3163",
+    category: "gp",
+    visitor: "child",
+    evidence: "government",
+    billing: "general",
+    radiusKm: "25",
+  };
+  const list = await submit({ ...values, limit: "3" });
+  assert.equal(list.headers.get("cache-control"), "private, no-store");
+  const a = await list.json(),
+    b = await (await submit({ ...values, mode: "map" })).json();
+  assert.equal(a.total, b.total);
+  assert(a.total > 3);
+  assert.equal(b.results.length, a.total);
+  assert.deepEqual(
+    a.results.map((r) => r.id),
+    b.results.slice(0, 3).map((r) => r.id),
+  );
+  for (const key of ["visitor", "billing", "evidence"]) {
+    assert.equal((await submit({ ...values, [key]: "wrong" })).status, 400);
+  }
+  assert.equal((await submit({ ...values, category: "mental-health" })).status, 400);
+  const extra = await (await submit({ q: "3163", visitor: "child" })).json();
+  assert(extra.results.every((c) => c.category === "gp"));
+});
+
+test("quote compares one clinic fee with one rebate using cents", () => {
+  const { quotedGap } = compileModule("src/lib/fee-quote.ts");
+  assert.equal(quotedGap("85.75", "42.30"), 43.45);
+  assert.equal(quotedGap("90", "40"), 50);
+  assert.equal(quotedGap("0", "0"), 0);
+  for (const v of ["", "-1", "4.123", "1e3", "NaN", "Infinity", " "]) assert.equal(quotedGap(v, "0"), null);
+  assert.equal(quotedGap("35", "40"), null);
+});

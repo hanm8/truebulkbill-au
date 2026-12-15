@@ -20,6 +20,12 @@
     "phone": "03 9781 3966",
     "website": "https://www.medicalone.com.au/centres/frankston-melbourne/"
   },
+  "1f42cee78687bb25946c": {
+    "feesUrl": "https://myclinicgroup.com.au/myclinic-qv/",
+    "label": "Myclinic Qv",
+    "phone": "03 9663 4517",
+    "website": "https://myclinicgroup.com.au/myclinic-qv/"
+  },
   "26e9e50bd4f2d1b87c60": {
     "label": "Myhealth Airport West",
     "phone": "03 9338 3121",
@@ -165,6 +171,12 @@
     "label": "Carnegie Central Medical Clinic",
     "phone": "03 9572 3699",
     "website": "https://carnegiedoctors.com.au/"
+  },
+  "cd2f840fb4d3c9a55507": {
+    "feesUrl": "https://www.ltsmedical.com.au/",
+    "label": "La Trobe Street Medical",
+    "phone": "03 9650 0023",
+    "website": "https://www.ltsmedical.com.au/"
   },
   "d1f348fed960d43a6b65": {
     "bookingUrl": "https://www.hotdoc.com.au/medical-centres/carnegie-VIC-3163/carnegie-malvern-medical-centre/doctors",

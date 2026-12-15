@@ -16,6 +16,7 @@ from gp_fees.billing import MEL, UNKNOWN, analyse, reconcile
 from gp_fees.catalog import HERE, ROOT, WEB, catalogue, read, write_json
 from gp_fees.fetch import Fetcher, collect_all, hotdoc_link
 from gp_fees.region import download
+from gp_fees.review import write_report
 
 FINDER = "https://healthgovau.github.io/public-data/healthdirect/gp-bb-finder.json"
 DAYS = 45
@@ -170,6 +171,9 @@ def public_item(c, site, manual, booking, today):
         for k in ("key", "name", "address", "postcode", "suburb", "phone", "website", "slug", "government")
     }
     entry.update({"state": state, "prefill": prefill})
+    # A Gold Card rule is narrower than the clinic form's general DVA checkbox.
+    if manual and manual.get("dvaGold") and not manual_conflict:
+        entry["dvaGold"] = True
     if c["aliasSlugs"]:
         entry["aliases"] = c["aliasSlugs"]
     if not c["slug"]:
@@ -291,6 +295,7 @@ def export(rows, results, cache, day, today, hotdoc, publish):
             )
     output = {"governmentAsOf": day, "practices": practices}
     write_json(cache / "gp-fees.json", output)
+    write_report(cache, audit, output)
     if publish:
         if (
             stats["government"] < 450

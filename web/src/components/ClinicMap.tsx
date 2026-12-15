@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Map as MapIcon, ChevronDown } from "lucide-react";
 import { track } from "@/lib/track";
 import type { Clinic, ClinicWithDistance } from "@/lib/clinics";
+import { activeConfirmation } from "@/lib/gp-fees";
 import { localizeCategoryLabel, localizeClinicBadge, withLocale, type Locale } from "@/lib/i18n";
 
 export type MapClinic = Pick<
@@ -46,6 +47,16 @@ const COLOR_BY_CATEGORY: Record<string, string> = {
   "womens-health": "#db2777",
   "mental-health": "#d97706",
 };
+
+function mapBillingLabel(c: MapClinic, locale: Locale) {
+  const confirmation = activeConfirmation(c.gpEvidence?.confirmation, Date.now());
+  const label = localizeClinicBadge(c as Clinic, locale);
+  if (!confirmation) return label;
+  const date = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-AU", {
+    timeZone: "Australia/Melbourne", year: "numeric", month: "short", day: "numeric",
+  }).format(new Date(confirmation.confirmedAt));
+  return label + (locale === "zh" ? " · 诊所官方确认 " : " · Official clinic update ") + date;
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -230,7 +241,7 @@ export function ClinicMap({
                 .slice(0, 15)
                 .map((c) => {
                   const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
-                  const badge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
+                  const badge = escapeHtml(mapBillingLabel(c, locale));
                   return `<div style="padding:5px 0;border-bottom:1px solid #eef2f0;">
                     <b style="display:block;font-size:11px;color:${COLOR_BY_CATEGORY[c.category] || "#0b5d47"};">${badge}</b>
                     <a href="${href}" style="font-weight:700;font-size:13px;color:#122f2c;text-decoration:underline;">${escapeHtml(c.name)}</a>
@@ -399,7 +410,7 @@ export function ClinicMap({
           const entries = members.slice(0, 25).map((c) => {
             const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
             const safeName = escapeHtml(c.name);
-            const safeBadge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
+            const safeBadge = escapeHtml(mapBillingLabel(c, locale));
             if (clustered) return '<a href="' + href + '">' + safeName + "<b>" + safeBadge + "</b></a>";
             return `<b>${safeBadge}</b><strong>${safeName}</strong>
               ${escapeHtml(c.address)}${c.phone ? '<a data-action="call" href="tel:' + c.phone.replace(/[^+\d]/g, "") + '">' + (isZh ? "致电 " : "Call ") + escapeHtml(c.phone) + "</a>" : ""}

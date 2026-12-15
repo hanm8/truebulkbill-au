@@ -162,9 +162,9 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
         </div>
 
         <div id="fees" className="mt-4 scroll-mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          <p className="font-semibold text-slate-900">
-            {isZh ? "费用政策与信息来源" : "Billing and sources"}
-          </p>
+          <h2 className="font-semibold text-slate-900">
+            {clinic.category==="gp" ? isZh ? clinic.name+" 能全额结算吗？" : "Does "+clinic.name+" bulk bill?" : isZh ? "费用政策与信息来源" : "Billing and sources"}
+          </h2>
           <p className="mt-1">{localizeBillingNote(clinic, locale)}</p>
           <p className="mt-2 font-medium text-emerald-900">
             {isZh ? "预约时可问诊所：“我的这次就诊能全额报销吗？我需要自付多少钱？”"

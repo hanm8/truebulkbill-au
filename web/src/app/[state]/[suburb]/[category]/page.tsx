@@ -1,3 +1,5 @@
+import { LocalGPView, areaMeta } from "@/components/views/LocalGPView";
+import { feeArea, localFeePages } from "@/lib/fee-questions";
 import type { Metadata } from "next";
 import { ALL_SUBURBS, CATEGORY_META, getClinicsForSuburb } from "@/lib/clinics";
 import { buildAlternates } from "@/lib/i18n";
@@ -11,6 +13,13 @@ export function generateStaticParams() {
     params.push({ state: s.stateSlug, suburb: s.suburbSlug, category: "bulk-billing-gp" });
     params.push({ state: s.stateSlug, suburb: s.suburbSlug, category: "bulk-billing-mri" });
   }
+  // Discover the live GP pages at build time. Otherwise an on-demand
+  // static fallback cannot switch to request-time fee verification.
+  for (const suburb of Object.keys(localFeePages)) {
+    if (!params.some((p) => p.state === "vic" && p.suburb === suburb && p.category === "bulk-billing-gp")) {
+      params.push({ state: "vic", suburb, category: "bulk-billing-gp" });
+    }
+  }
   return params;
 }
 
@@ -20,6 +29,8 @@ export async function generateMetadata({
   params: Promise<{ state: string; suburb: string; category: string }>;
 }): Promise<Metadata> {
   const { state, suburb, category } = await params;
+  const area = feeArea(state, suburb, category);
+  if (area) return areaMeta(area, suburb, "en");
   const catMeta = CATEGORY_META[category];
   if (!catMeta) return {};
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb, catMeta.key, 15);
@@ -38,5 +49,7 @@ export default async function SuburbCategoryPage({
   params: Promise<{ state: string; suburb: string; category: string }>;
 }) {
   const { state, suburb, category } = await params;
+  const area = feeArea(state, suburb, category);
+  if (area) return <LocalGPView slug={suburb} area={area} locale="en" />;
   return <SuburbCategoryView stateSlug={state} suburbSlug={suburb} categorySlug={category} locale="en" />;
 }

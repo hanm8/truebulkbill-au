@@ -1,13 +1,23 @@
 import feeSnapshot from "@/data/gp-fees.json";
 import confirmations from "@/data/practice-confirmations.json";
-import {applyGPFees, currentGP, type GPEvidence} from "./gp-fees";
+import {
+  applyGPFees,
+  currentGP,
+  billingGroup,
+  sourceMatches,
+  visitMatches,
+  type GPEvidence,
+  type BillingOption,
+  type BillingCounts,
+  type VisitOption,
+  type EvidenceOption,
+} from "./gp-fees";
 import clinicsRaw from "@/data/clinics.json";
 import suburbsRaw from "@/data/suburbs.json";
 import statsRaw from "@/data/stats.json";
 import postcodesRaw from "@/data/postcodes_index.json";
 
-export type CategoryKey =
-  "gp" | "urgent-care" | "mri-imaging" | "pet-imaging" | "womens-health" | "mental-health";
+export type CategoryKey = "gp" | "urgent-care" | "mri-imaging" | "pet-imaging" | "womens-health" | "mental-health";
 
 export interface Clinic {
   id: string;
@@ -17,8 +27,7 @@ export interface Clinic {
   category: CategoryKey;
   categoryLabel: string;
   categorySlug: string;
-  billingStatus:
-    "100_percent_bulk_billing" | "medicare_eligible_confirm_bulk_bill" | "medicare_funded_clinic";
+  billingStatus: "100_percent_bulk_billing" | "medicare_eligible_confirm_bulk_bill" | "medicare_funded_clinic";
   billingBadge: string;
   billingNote: string;
   gpEvidence?: GPEvidence;
@@ -161,8 +170,13 @@ export const CHINESE_HUB_SUBURBS = [
   { state: "qld", slug: "sunnybank", label: "Sunnybank (QLD 4109)" },
 ];
 
-const directory = applyGPFees(clinicsRaw as Clinic[], suburbsRaw as SuburbSummary[], statsRaw as DatasetStats,
-  feeSnapshot as Parameters<typeof applyGPFees>[3], confirmations);
+const directory = applyGPFees(
+  clinicsRaw as Clinic[],
+  suburbsRaw as SuburbSummary[],
+  statsRaw as DatasetStats,
+  feeSnapshot as Parameters<typeof applyGPFees>[3],
+  confirmations,
+);
 export const ALL_CLINICS: Clinic[] = directory.clinics;
 export const ALL_SUBURBS: SuburbSummary[] = directory.suburbs;
 export const DATASET_STATS: DatasetStats = directory.stats;
@@ -170,9 +184,7 @@ const POSTCODES_INDEX = postcodesRaw as unknown as Record<string, Area[]>;
 
 const CLINIC_BY_SLUG = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.slug, c]));
 const CLINIC_BY_ID = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.id, c]));
-const SUBURB_BY_KEY = new Map<string, SuburbSummary>(
-  ALL_SUBURBS.map((s) => [`${s.stateSlug}/${s.suburbSlug}`, s]),
-);
+const SUBURB_BY_KEY = new Map<string, SuburbSummary>(ALL_SUBURBS.map((s) => [`${s.stateSlug}/${s.suburbSlug}`, s]));
 
 export function getClinicBySlug(slug: string): Clinic | undefined {
   const clinic = CLINIC_BY_SLUG.get(slug);
@@ -219,7 +231,9 @@ export function getClinicsForSuburb(
       c.state === stateCode &&
       c.suburbSlug === suburbSlug.toLowerCase() &&
       (!categoryKey || c.category === categoryKey),
-  ).map(c => currentGP(c)).sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
+  )
+    .map((c) => currentGP(c))
+    .sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
 
   if (!sub) {
     return { exact, nearby: [], suburb: undefined };
@@ -292,6 +306,11 @@ export function searchClinics(params: {
   state?: string;
   category?: string;
   bulkOnly?: boolean;
+  billing?: BillingOption;
+  visitor?: VisitOption;
+  evidence?: EvidenceOption;
+  newPatientsOnly?: boolean;
+  localOnly?: boolean;
   chineseOnly?: boolean;
   weekendOnly?: boolean;
   onlineBookingOnly?: boolean;
@@ -306,6 +325,9 @@ export function searchClinics(params: {
   alternatives?: PlaceLabel[];
   postcodeAreas?: PlaceLabel[];
   approximate?: boolean;
+  localCount?: number;
+  localArea?: string;
+  billingCounts?: BillingCounts;
 } {
   const q = (params.q || "").trim().toLowerCase();
   const stateCode = params.state && params.state !== "ALL" ? params.state.toUpperCase() : null;
@@ -320,6 +342,7 @@ export function searchClinics(params: {
   let targetLng = params.lng;
   let resolvedLocation: string | undefined;
 
+  let local: (Pick<Place, "postcode" | "state"> & { suburb?: string }) | undefined;
   let approximate = false;
   let postcodeAreas: PlaceLabel[] | undefined;
   if (q && targetLat === undefined) {
@@ -330,12 +353,11 @@ export function searchClinics(params: {
       // Never average separate states into a single (possibly remote) location.
       if (states.size > 1) return { results: [], total: 0, alternatives: postcodeAreas };
       const first = areas[0];
+      local = { state: first.state, postcode: first.postcode };
       targetLat = areas.reduce((sum, p) => sum + p.lat, 0) / areas.length;
       targetLng = areas.reduce((sum, p) => sum + p.lng, 0) / areas.length;
       approximate = areas.length > 1;
-      resolvedLocation = [approximate ? "" : first.suburb, first.state, first.postcode]
-        .filter(Boolean)
-        .join(" ");
+      resolvedLocation = [approximate ? "" : first.suburb, first.state, first.postcode].filter(Boolean).join(" ");
     } else {
       const matches = (places.get(normalise(q)) || []).filter((s) => !stateCode || s.state === stateCode);
       if (matches.length > 1) {
@@ -343,6 +365,7 @@ export function searchClinics(params: {
       }
       if (matches.length === 1) {
         const match = matches[0];
+        local = match;
         targetLat = match.lat;
         targetLng = match.lng;
         resolvedLocation = `${match.suburb} ${match.state} ${match.postcode}`;
@@ -350,33 +373,56 @@ export function searchClinics(params: {
     }
   }
 
-  let filtered: ClinicWithDistance[] = [];
-
+  const filtered: ClinicWithDistance[] = [];
+  const counts: BillingCounts = { all: 0, general: 0, conditional: 0, review: 0, private: 0 };
+  const gpOnly = cat === "gp" || cat === "bulk-billing-gp";
   const now = Date.now();
+  let localCount = 0;
+  const isLocal = (c: Clinic) =>
+    !!local &&
+    c.state === local.state &&
+    c.postcode === local.postcode &&
+    (!local.suburb || normalise(c.suburb) === normalise(local.suburb));
   for (const listing of ALL_CLINICS) {
-    const c = currentGP(listing, now);
-    if (stateCode && c.state !== stateCode) continue;
-    if (cat && c.category !== cat && c.categorySlug !== cat) continue;
-    if (bulkOnly && c.billingStatus !== "100_percent_bulk_billing") continue;
-    if (chineseOnly && !c.speaksChinese) continue;
-    if (weekendOnly && !c.openWeekends) continue;
-    if (onlineBookingOnly && !c.bookingUrl) continue;
-
-    if (targetLat !== undefined && targetLng !== undefined) {
-      const dist = haversineKm(targetLat, targetLng, c.lat, c.lng);
-      const maxR = params.radiusKm ?? 25;
-      if (dist <= maxR) {
-        filtered.push({ ...c, distanceKm: Math.round(dist * 10) / 10 });
-      }
+    if (stateCode && listing.state !== stateCode) continue;
+    if (cat && listing.category !== cat && listing.categorySlug !== cat) continue;
+    if (chineseOnly && !listing.speaksChinese) continue;
+    if (weekendOnly && !(listing.openWeekends || listing.openSaturday || listing.openSunday || listing.open7Days))
       continue;
-    }
-
-    if (q) {
-      const hay =
-        `${c.name} ${c.suburb} ${c.postcode} ${c.address} ${c.state} ${c.categoryLabel}`.toLowerCase();
+    if (onlineBookingOnly && !listing.bookingUrl) continue;
+    let distanceKm: number | undefined;
+    if (targetLat !== undefined && targetLng !== undefined) {
+      const dist = haversineKm(targetLat, targetLng, listing.lat, listing.lng);
+      // A locality is an address match, not a circle. Include its whole area
+      // when explicitly selected even for geographically large postcodes.
+      if (params.localOnly && local ? !isLocal(listing) : dist > (params.radiusKm ?? 25)) continue;
+      distanceKm = Math.round(dist * 10) / 10;
+    } else if (q) {
+      const hay = [
+        listing.name,
+        listing.suburb,
+        listing.postcode,
+        listing.address,
+        listing.state,
+        listing.categoryLabel,
+      ]
+        .join(" ")
+        .toLowerCase();
       if (!hay.includes(q)) continue;
     }
-    filtered.push(c);
+    const c = currentGP(listing, now);
+    if (bulkOnly && c.billingStatus !== "100_percent_bulk_billing") continue;
+    if (gpOnly) {
+      if (params.evidence && !sourceMatches(c.gpEvidence, params.evidence)) continue;
+      if (params.visitor && !visitMatches(c.gpEvidence, params.visitor, weekendOnly)) continue;
+      if (params.newPatientsOnly && c.acceptingNewPatients !== true) continue;
+      const group = billingGroup(c.gpEvidence);
+      counts.all++;
+      counts[group]++;
+      if (params.billing && group !== params.billing) continue;
+    }
+    if (isLocal(c)) localCount++;
+    filtered.push(distanceKm === undefined ? c : { ...c, distanceKm });
   }
 
   if (targetLat !== undefined && targetLng !== undefined) {
@@ -396,5 +442,7 @@ export function searchClinics(params: {
     resolvedLocation,
     postcodeAreas,
     approximate,
+    ...(local ? { localCount, localArea: local.suburb || local.postcode } : {}),
+    ...(gpOnly ? { billingCounts: counts } : {}),
   };
 }

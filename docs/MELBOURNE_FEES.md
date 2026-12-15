@@ -8,12 +8,30 @@ Run from the repository root using Python 3.10 or later, curl and a working Aust
 
 ```sh
 python3 scripts/audit_gp_fees.py --workers 10
-# Review .fee-audit/summary.json, .fee-audit/review.csv and any differences
+# Review .fee-audit/melbourne-gp-review.html, summary.json and review.csv
 python3 scripts/audit_gp_fees.py --offline --publish
 git diff -- web/src/data/gp-fees.json
 ```
 
 The first command refreshes the government finder, reads public clinic pages and writes an ignored local audit directory. The second replays complete observations on the same Melbourne calendar day. The publish flag only writes the release file in this checkout. It does not deploy or change a confirmed policy. Use the same `--cache /absolute/directory` on both commands to keep the working data elsewhere. The web server never crawls at request time.
+
+Open the local HTML file directly. The search, directory scope, billing type, source and collection status combine. Counts apply before pagination. CSV export includes the entire filtered selection. Candidate and duplicate rows are leads for verification. Only the reviewed release snapshot belongs in the web data directory.
+
+To rebuild the HTML from a saved audit and the current public practice confirmations without network requests, run this from the repository root.
+
+~~~sh
+python3 -B scripts/gp_fees/review.py --cache .fee-audit
+~~~
+
+## Finding and comparing a GP
+
+Suburb and postcode searches default to 25 km. GPS starts at 20 km. Distance controls list and map order. An optional address-only filter narrows a search to the selected suburb or postcode. The fee counts cover all matches in range before the billing tab and page size are applied.
+
+An official update indicates the practice supplied a reviewed, current policy. It can describe private or conditional billing. Group filters combine general Medicare listings with explicit conditions from reviewed pages or active confirmations. DVA requires an explicit policy. The child filter requires coverage through age 15. A separate choice covers age 16. Restrictive rules that lack structured evidence are still visible in unfiltered results. Recheck website evidence at 45 days and practice updates at 90 days or their earlier expiry.
+
+The English and Chinese eligibility and comparison guides share the finder. The four pilot GP area pages also render nearby records in the initial HTML. Keep their paths in both route parameter lists and in the sitemap. Smoke-test the built server, including paths outside the most common suburbs. The analytics categories are `eligibility_guide`, `billing_comparison` and `gp_area`. Compare distinct sessions with visible cards and booking or telephone clicks. The site does not receive appointment outcomes. Do not send the suburb, clinic, card, age or quote values to analytics.
+
+## Sources
 
 - The [GP finder](https://www.health.gov.au/bulk-billing) is the current government comparison. The [additional NHSD extract and ABS 2GMEL boundary](../scripts/gp_fees/REGION.md) establish possible locations. The 2025 extract can include stale or duplicate entries. If that retired dataset becomes unavailable, reuse an already verified copy in the cache or review a replacement before refreshing. Do not interpret missing records as private billing.
 - Match a named clinic, address and postcode before adding a website to `scripts/gp_fees/sites.json`. Use `local.json` for a checked location missing from both directories. Look for nearby duplicates and different branches. Preserve the clinic key and government evidence. A candidate without sufficient evidence stays in the review queue.
@@ -61,7 +79,7 @@ For development use a separate test record with `--stage development --origin ht
 
 ```sh
 python3 -B -m unittest discover -s scripts/gp_fees
-node --test scripts/gp_fees/hotdoc.test.mjs
+node --test scripts/gp_fees/hotdoc.test.mjs scripts/gp_fees/review.test.cjs
 cd web
 npm test
 npx tsc --noEmit --incremental false

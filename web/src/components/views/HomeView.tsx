@@ -1,3 +1,4 @@
+import { FeeLinks } from "./FeeQuestionView";
 import Link from "next/link";
 import { MapPin, Calculator, BookOpen, Sparkles, ArrowRight } from "lucide-react";
 import { DATASET_STATS, STATE_META } from "@/lib/clinics";
@@ -88,6 +89,7 @@ export function HomeView({ locale }: { locale: Locale }) {
         }}
       />
 
+      <FeeLinks locale={locale}/>
       {/* Editorial Care Services Photography Strip */}
       <section aria-labelledby="care-types-heading">
         <div className="flex flex-wrap items-end justify-between gap-2">

@@ -29,6 +29,22 @@ function flush() {
   }
 }
 
+// Only broad, public content types reach analytics. Never include the
+// clinic, postcode, patient selection, eligibility details or fee quote.
+function pageKind(parts: string[]): NonNullable<Fields["page"]> {
+  if (!parts.length) return "home";
+  if (parts[0] === "clinic") return "clinic";
+  if (["privacy", "terms"].includes(parts[0])) return "policy";
+  if (parts[0] === "tools") return "tool";
+  if (parts[0] === "guides") {
+    if (parts[1] === "who-is-eligible-for-bulk-billing") return "eligibility_guide";
+    if (parts[1] === "mixed-billing-vs-bulk-billing") return "billing_comparison";
+    return "guide";
+  }
+  if (parts[2] === "bulk-billing-gp") return "gp_area";
+  return parts.length > 1 ? "local" : "directory";
+}
+
 export function track(event: Metric, fields: Fields = {}) {
   try {
     if (
@@ -61,19 +77,7 @@ export function track(event: Metric, fields: Fields = {}) {
     const parts = location.pathname.split("/").filter(Boolean);
     const locale = parts[0] === "zh" ? "zh" : "en";
     if (locale === "zh") parts.shift();
-    const page = !parts.length
-      ? "home"
-      : parts[0] === "clinic"
-        ? "clinic"
-        : ["privacy", "terms"].includes(parts[0])
-          ? "policy"
-          : parts[0] === "tools"
-            ? "tool"
-            : parts[0] === "guides"
-              ? "guide"
-              : parts.length > 1
-                ? "local"
-                : "directory";
+    const page = pageKind(parts);
     queue.push({
       event,
       sid,

@@ -29,7 +29,18 @@ export const events = [
   "results_restored",
 ] as const;
 export const dimensions = {
-  page: ["home", "clinic", "directory", "local", "guide", "tool", "policy"],
+  page: [
+    "home",
+    "clinic",
+    "directory",
+    "local",
+    "guide",
+    "eligibility_guide",
+    "billing_comparison",
+    "gp_area",
+    "tool",
+    "policy",
+  ],
   locale: ["en", "zh"],
   device: ["mobile", "desktop"],
   source: ["google", "bing", "duckduckgo", "direct", "internal", "other"],

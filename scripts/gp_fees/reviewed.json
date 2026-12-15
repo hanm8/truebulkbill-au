@@ -17,7 +17,8 @@
     "pension": true,
     "healthCare": true,
     "note": "Under 16s and certain card holders, including DVA Gold. Check the appointment type and time.",
-    "zh": "未满 16 岁儿童、养老金卡、Health Care Card 或 DVA 金卡持有人可能适用。请确认时段和服务。"
+    "zh": "未满 16 岁儿童、养老金卡、Health Care Card 或 DVA 金卡持有人可能适用。请确认时段和服务。",
+    "dvaGold": true
   },
   "2a1e0c575e7e09a45c56": {
     "date": "2026-12-15",
@@ -62,5 +63,24 @@
     "billing": "private",
     "note": "Private billing. A reduced price for a card holder is still a fee. Confirm applicable charges and appointment time.",
     "zh": "私人收费。部分持卡人有费用减免，仍需付费。预约前请确认适用费率和时段。"
+  },
+  "1f42cee78687bb25946c": {
+    "date": "2026-12-15",
+    "url": "https://myclinicgroup.com.au/myclinic-qv/",
+    "billing": "all",
+    "note": "Standard GP consultations for eligible Medicare card holders are bulk billed. Procedures and other services may cost extra.",
+    "zh": "持有效 Medicare 卡且符合条件的普通 GP 问诊可全额结算。处置和其他服务可能另外收费。"
+  },
+  "cd2f840fb4d3c9a55507": {
+    "date": "2026-12-15",
+    "url": "https://www.ltsmedical.com.au/",
+    "name": "La Trobe St Medical",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "weekdaysOnly": true,
+    "effective": "2026-07-01",
+    "note": "Bulk billing for under 16s and Pension Concession Card holders. The clinic lists a $30 gap for Health Care Card holders and students. Check your appointment.",
+    "zh": "未满 16 岁或持养老金优惠卡可全额结算。官网列出的 Health Care Card 持有人和学生自付额为 $30，请核对具体问诊。"
   }
 }

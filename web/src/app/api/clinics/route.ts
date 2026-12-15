@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchClinics } from "@/lib/clinics";
 
+import { billingOptions, sourceOptions, visitorOptions } from "@/lib/gp-fees";
+
+function option<T extends string>(value: string | null, allowed: readonly T[]) {
+  return allowed.find((choice) => choice === value);
+}
+
 export async function GET(request: NextRequest) {
   return respond(new URL(request.url).searchParams);
 }
 
 export async function POST(request: NextRequest) {
-  if (request.headers.get("sec-fetch-site") === "cross-site" ||
-      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
-      Number(request.headers.get("content-length") || 0) > 4096) {
+  if (
+    request.headers.get("sec-fetch-site") === "cross-site" ||
+    !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
+    Number(request.headers.get("content-length") || 0) > 4096
+  ) {
     return new Response(null, { status: 400 });
   }
   const body = await request.text();
@@ -37,11 +45,29 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   const radiusKm = radiusStr ? Math.min(Math.max(Number(radiusStr), 1), 150) : undefined;
   const limit = isMapMode ? 5000 : limitStr ? Math.min(Math.max(Number(limitStr), 1), 120) : 40;
 
+  const visitor = option(searchParams.get("visitor"), visitorOptions);
+  const billing = option(searchParams.get("billing"), billingOptions);
+  const evidence = option(searchParams.get("evidence"), sourceOptions);
+  const newPatientsOnly = searchParams.get("newPatientsOnly") === "true";
+  const gpFilter = visitor || billing || evidence || newPatientsOnly;
+  if (
+    (searchParams.get("visitor") && !visitor) ||
+    (searchParams.get("billing") && !billing) ||
+    (searchParams.get("evidence") && !evidence) ||
+    (gpFilter && category && !["gp", "bulk-billing-gp"].includes(category))
+  ) {
+    return new Response(null, { status: 400 });
+  }
   const data = searchClinics({
     q,
     state,
-    category,
+    category: category || (gpFilter ? "gp" : undefined),
     bulkOnly,
+    billing,
+    visitor,
+    evidence,
+    newPatientsOnly,
+    localOnly: searchParams.get("localOnly") === "true",
     chineseOnly,
     weekendOnly,
     onlineBookingOnly,
@@ -64,7 +90,11 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
           categorySlug: c.categorySlug,
           billingStatus: c.billingStatus,
           billingBadge: c.billingBadge,
-          gpEvidence: c.gpEvidence && { state: c.gpEvidence.state, government: c.gpEvidence.government, confirmation: c.gpEvidence.confirmation },
+          gpEvidence: c.gpEvidence && {
+            state: c.gpEvidence.state,
+            government: c.gpEvidence.government,
+            confirmation: c.gpEvidence.confirmation,
+          },
           address: c.address,
           suburb: c.suburb,
           state: c.state,
@@ -79,14 +109,16 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   return NextResponse.json(
     {
       ...payload,
-      attribution: "Clinic data from the Australian Department of Health, Healthdirect and practice websites. Based on ABS ASGS GCCSA data and National HealthDirect Health Facilities © Commonwealth of Australia (Geoscience Australia) 2025, CC BY 4.0. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
+      attribution:
+        "Clinic data from the Australian Department of Health, Healthdirect and practice websites. Based on ABS ASGS GCCSA data and National HealthDirect Health Facilities © Commonwealth of Australia (Geoscience Australia) 2025, CC BY 4.0. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
     },
     {
       headers: {
-        "Cache-Control": isPrivate || q || latStr || lngStr
-          ? "private, no-store"
-          : "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control":
+          isPrivate || q || latStr || lngStr || searchParams.has("visitor") || searchParams.has("evidence")
+            ? "private, no-store"
+            : "public, s-maxage=300, stale-while-revalidate=600",
       },
-    }
+    },
   );
 }
