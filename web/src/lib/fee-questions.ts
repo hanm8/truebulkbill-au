@@ -23,15 +23,15 @@ export const questions = {
     en: {
       title: "Mixed billing vs bulk billing",
       answer:
-        "A bulk billed service costs you $0. At a mixed billing clinic, the same GP may bulk bill some visits and charge a private fee for others. Ask about your appointment before you book.",
+        "You pay nothing for a bulk billed service. At a mixed billing clinic, the same GP may bulk bill some visits and charge a private fee for others. Ask about your appointment before you book.",
       description:
-        "What does mixed billing mean at a GP? Compare a $0 visit with a private fee, calculate the gap from a quote and find nearby bulk billing options.",
+        "What does mixed billing mean at a GP? Check which patients, doctors and appointment times qualify for bulk billing nearby.",
     },
     zh: {
       title: "Mixed Billing 和 Bulk Billing 有什么区别？",
       answer:
-        "采用 Bulk Billing 的服务自付 $0。混合收费诊所的同一位医生，可能为部分问诊全额结算，其他问诊按私人标准收费。预约前先问清这一次怎么收。",
-      description: "用诊所报价算 GP 问诊自付差额，比较混合收费和全额结算，再按收费方式查询附近诊所。",
+        "按 Bulk Billing 结算的服务无需自付。混合收费诊所的同一位医生，可能为部分问诊全额结算，其他问诊按私人标准收费。预约前先问清这一次怎么收。",
+      description: "了解哪些 GP 问诊免自付，按年龄、卡种和时间查找附近诊所。",
     },
   },
 } as const;

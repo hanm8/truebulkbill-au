@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { getClinicBySlug } from "@/lib/clinics";
-import { gpNote } from "@/lib/gp-fees";
+import { GPVisitRules } from "./GPVisitRules";
 import { withLocale, type Locale } from "@/lib/i18n";
 
 const examples = {
@@ -11,8 +11,8 @@ const examples = {
     slugs: ["carnegie-central-medical-clinic-carnegie-3163", "carnegie-family-clinic-carnegie-3163"],
   },
   "glen-huntly": {
-    en: "Which fees should I check in Glen Huntly?",
-    zh: "Glen Huntly 两家诊所的收费有什么不同？",
+    en: "Who can get bulk billing in Glen Huntly?",
+    zh: "Glen Huntly 的两家诊所各有哪些免自付条件？",
     slugs: ["your-health-place-medical-centre-glen-huntly-3163", "glen-huntly-medical-glen-huntly-3163"],
   },
   murrumbeena: {
@@ -46,7 +46,7 @@ export async function FeeExample({ example, locale }: { example: string; locale:
         <Link href={withLocale(locale, "/clinic/" + slug)}>
           {slug === "myclinic-qv-melbourne-3000" ? "MyClinic QV" : c.name}
         </Link>
-        <p>{gpNote(evidence, locale)}</p>
+        <GPVisitRules evidence={evidence} locale={locale} />
         {evidence.confirmation ? (
           <span>
             {zh ? "诊所确认" : "Confirmed by practice"} · {evidence.confirmation.confirmedAt.slice(0, 10)}

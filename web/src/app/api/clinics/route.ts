@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchClinics } from "@/lib/clinics";
 
-import { billingOptions, sourceOptions, visitorOptions } from "@/lib/gp-fees";
+import { ageOptions, cardOptions, dayOptions, billingOptions, sourceOptions, visitorOptions } from "@/lib/gp-fees";
 
 function option<T extends string>(value: string | null, allowed: readonly T[]) {
   return allowed.find((choice) => choice === value);
@@ -49,8 +49,26 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   const billing = option(searchParams.get("billing"), billingOptions);
   const evidence = option(searchParams.get("evidence"), sourceOptions);
   const newPatientsOnly = searchParams.get("newPatientsOnly") === "true";
-  const gpFilter = visitor || billing || evidence || newPatientsOnly;
+  const age = option(searchParams.get("age"), ageOptions);
+  const card = option(searchParams.get("card"), cardOptions);
+  const day = option(searchParams.get("day"), dayOptions);
+  const gpFilter = age || day || card || visitor || billing || evidence || newPatientsOnly;
   if (
+    // Never turn a partial or invalid location into an unranked national search.
+    ((lat !== undefined || lng !== undefined) &&
+      (lat == null ||
+        lng == null ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        Math.abs(lat) > 90 ||
+        Math.abs(lng) > 180 ||
+        !latStr?.trim() ||
+        !lngStr?.trim())) ||
+    (searchParams.get("age") && !age) ||
+    (searchParams.get("day") && !day) ||
+    (searchParams.get("card") && !card) ||
+    (visitor && (age || card)) ||
+    (day && weekendOnly) ||
     (searchParams.get("visitor") && !visitor) ||
     (searchParams.get("billing") && !billing) ||
     (searchParams.get("evidence") && !evidence) ||
@@ -65,6 +83,9 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
     bulkOnly,
     billing,
     visitor,
+    age,
+    card,
+    day,
     evidence,
     newPatientsOnly,
     localOnly: searchParams.get("localOnly") === "true",
@@ -85,6 +106,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
           id: c.id,
           slug: c.slug,
           name: c.name,
+          distanceKm: c.distanceKm,
           category: c.category,
           categoryLabel: c.categoryLabel,
           categorySlug: c.categorySlug,
@@ -92,6 +114,10 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
           billingBadge: c.billingBadge,
           gpEvidence: c.gpEvidence && {
             state: c.gpEvidence.state,
+            checkedAt: c.gpEvidence.checkedAt,
+            conditions: c.gpEvidence.conditions,
+            appointment: c.gpEvidence.appointment,
+            policy: c.gpEvidence.policy,
             government: c.gpEvidence.government,
             confirmation: c.gpEvidence.confirmation,
           },
@@ -115,7 +141,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
     {
       headers: {
         "Cache-Control":
-          isPrivate || q || latStr || lngStr || searchParams.has("visitor") || searchParams.has("evidence")
+          isPrivate || q || latStr || lngStr || gpFilter
             ? "private, no-store"
             : "public, s-maxage=300, stale-while-revalidate=600",
       },

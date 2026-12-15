@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   makeInvite,
   privateStore,
-  approvedSnapshot,
+  approvedSnapshot, containsPrice,
   blankPolicy,
   invitationOrigin,
 } from "../src/lib/practice-reviews.mjs";
@@ -113,6 +113,8 @@ async function main() {
       throw new Error("Check the public summary");
     const summaryZh = options["summary-zh"]?.trim() || "";
     if (summaryZh.length > 240 || /[<>\n\r]/.test(summaryZh)) throw new Error("Check the Chinese public summary");
+    if (containsPrice(summary) || containsPrice(summaryZh))
+      throw new Error("Describe who qualifies and when. Leave out all amounts.");
     r.summaryZh = summaryZh;
     r.summary = summary;
     r.identityChecked = true;

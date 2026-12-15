@@ -7,12 +7,19 @@ import { track } from "@/lib/track";
 
 export function VisitQuote({ locale }: { locale: Locale }) {
   const zh = locale === "zh";
-  const [fee, setFee] = useState("90");
-  const [rebate, setRebate] = useState("40");
+  const [fee, setFee] = useState("");
+  const [rebate, setRebate] = useState("");
+  const [visits, setVisits] = useState("");
+  const [people, setPeople] = useState("");
   const interacted = useRef(false);
   const gap = quotedGap(fee, rebate);
   const t = (en: string, cn: string) => (zh ? cn : en);
-  const example = fee === "90" && rebate === "40";
+  const complete = !!fee.trim() && !!rebate.trim();
+  const annual =
+    gap !== null && /^[1-9]\d{0,2}$/.test(visits) && /^[1-9]\d?$/.test(people)
+      ? (Math.round(gap * 100) * Number(visits) * Number(people)) / 100
+      : null;
+  const currency = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
   return (
     <section
       className="quote-box"
@@ -27,8 +34,8 @@ export function VisitQuote({ locale }: { locale: Locale }) {
       <h2 id="quote-title">{t("What would I pay?", "我需要自付多少？")}</h2>
       <p>
         {t(
-          "Example only. Replace both amounts with the clinic’s quote for one service.",
-          "以下仅为示例，可换成诊所对同一项服务的两个报价。",
+          "Enter the fee and expected rebate your clinic quoted for the same service. The amounts stay on this page.",
+          "填入诊所给出的同一项服务收费和预计报销额。输入的金额只在本页计算。",
         )}
       </p>
       <div className="quote-fields">
@@ -37,6 +44,7 @@ export function VisitQuote({ locale }: { locale: Locale }) {
           <input
             value={fee}
             type="text"
+            autoComplete="off"
             inputMode="decimal"
             maxLength={9}
             onFocus={(e) => e.target.select()}
@@ -48,6 +56,7 @@ export function VisitQuote({ locale }: { locale: Locale }) {
           <input
             value={rebate}
             type="text"
+            autoComplete="off"
             inputMode="decimal"
             maxLength={9}
             onFocus={(e) => e.target.select()}
@@ -55,26 +64,62 @@ export function VisitQuote({ locale }: { locale: Locale }) {
           />
         </label>
         <output aria-live="polite">
-          {gap === null ? (
+          {!complete ? (
+            t("Enter both amounts", "请填写两项金额")
+          ) : gap === null ? (
             t("Check both amounts. The rebate cannot exceed the fee.", "请核对金额，报销额不能高于收费。")
           ) : (
             <>
-              {example ? t("Example gap", "示例差额") : t("Your estimated gap", "预计自付")}{" "}
-              <strong>
-                {gap.toLocaleString("en-AU", {
-                  style: "currency",
-                  currency: "AUD",
-                  minimumFractionDigits: gap % 1 ? 2 : 0,
-                })}
-              </strong>
+              {t("Estimated gap", "预计自付")}
+              <strong>{currency.format(gap)}</strong>
             </>
           )}
         </output>
       </div>
+      <details className="mt-4">
+        <summary className="cursor-pointer font-semibold text-emerald-900">
+          {t("Estimate a year of similar visits", "估算家人一年同类就诊的自付费用")}
+        </summary>
+        <div className="quote-fields">
+          <label>
+            {t("Visits per person", "每人年就诊次数")}
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={3}
+              value={visits}
+              onChange={(event) => setVisits(event.target.value)}
+            />
+          </label>
+          <label>
+            {t("People", "人数")}
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={2}
+              value={people}
+              onChange={(event) => setPeople(event.target.value)}
+            />
+          </label>
+          <output aria-live="polite">
+            {annual === null ? (
+              t("Add the quote, number of visits and people.", "请填写报价、次数和人数。")
+            ) : (
+              <>
+                {t("Estimated annual gap", "预计全年自付")}
+                <strong>{currency.format(annual)}</strong>
+              </>
+            )}
+          </output>
+        </div>
+        <p>{t("This assumes the same fee and rebate for each visit.", "按每次就诊收费和报销额相同计算。")}</p>
+      </details>
       <p>
         {t(
-          "You may pay the full fee up front. If the service is bulk billed, your cost for it is $0.",
-          "私人收费可能要先付全款。同一项服务若按 Bulk Billing 结算，自付 $0。",
+          "If your doctor bulk bills this service, there is no gap for it. Ask about any other services before you book.",
+          "医生为本项服务全额结算时，你无需自付。其他服务是否收费请另行核对。",
         )}
       </p>
     </section>

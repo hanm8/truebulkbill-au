@@ -1,6 +1,6 @@
 import { FeeLinks } from "./FeeQuestionView";
 import Link from "next/link";
-import { MapPin, Calculator, BookOpen, Sparkles, ArrowRight } from "lucide-react";
+import { MapPin, Sparkles, ArrowRight } from "lucide-react";
 import { DATASET_STATS, STATE_META } from "@/lib/clinics";
 import {
   NATIONWIDE_CHINESE_HUBS,
@@ -27,7 +27,7 @@ export function HomeView({ locale }: { locale: Locale }) {
             name: "如何在全澳洲查找家庭医生 (GP) 和收费信息？",
             acceptedAnswer: {
               "@type": "Answer",
-              text: `在 TrueBulkBill AU 输入澳洲任意邮编、区名或点击“定位附近 (GPS)”，即可检索全澳名录中 ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} 家 GP 诊所。预约时请向诊所确认本次服务的自付费用。`,
+              text: `在 TrueBulkBill AU 输入澳洲任意邮编、区名或点击“用我的位置找附近诊所”，即可检索全澳名录中 ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} 家 GP 诊所。预约时请向诊所确认本次服务的自付费用。`,
             },
           },
           {
@@ -53,7 +53,7 @@ export function HomeView({ locale }: { locale: Locale }) {
             name: "How do I find a GP and check fees in Australia?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: `Enter your postcode, suburb, or click 'Near Me (GPS)' on TrueBulkBill AU. We index ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} GP clinics across all 8 states and territories. Ask the practice about fees and Medicare eligibility before booking.`,
+              text: `Enter your postcode, suburb, or choose 'Use my location' on TrueBulkBill AU. We index ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} GP clinics across all 8 states and territories. Ask the practice about fees and Medicare eligibility before booking.`,
             },
           },
           {
@@ -89,7 +89,7 @@ export function HomeView({ locale }: { locale: Locale }) {
         }}
       />
 
-      <FeeLinks locale={locale}/>
+      <FeeLinks locale={locale} areas={false} />
       {/* Editorial Care Services Photography Strip */}
       <section aria-labelledby="care-types-heading">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -116,12 +116,12 @@ export function HomeView({ locale }: { locale: Locale }) {
               desc: isZh
                 ? "预约前请确认医生是否为本次服务全额报销，以及是否有自付费用。"
                 : "Check whether your doctor bulk bills the service and ask about any out-of-pocket fee.",
-              href: withLocale(locale, hubPath("weekend")),
+              href: "#finder",
             },
             {
               img: "/images/service-urgent-care.jpg",
               alt: isZh ? "澳洲免费急诊诊所洁净诊疗室实景" : "Modern Australian Medicare Urgent Care Clinic consultation suite",
-              badge: isZh ? "免预约急诊 · $0" : "Walk-in · $0",
+              badge: isZh ? "免预约" : "Walk-in care",
               count: `${DATASET_STATS.byCategory["urgent-care"] || 0} ${isZh ? "家中心" : "centres"}`,
               title: isZh ? "联邦 Medicare 免费急诊 (UCC)" : "Medicare Urgent Care",
               desc: isZh
@@ -180,7 +180,8 @@ export function HomeView({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      {/* Browse All 8 States & Territories */}
+      <details className="browse-areas">
+        <summary>{isZh ? "按地区浏览诊所和指南" : "Browse clinic directories and guides"}</summary>
       <section id="states">
         <div>
           <h2 className="section-title font-bold text-slate-900">
@@ -220,8 +221,7 @@ export function HomeView({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      {/* Capital-city hubs + national guides & care hubs (SEO landing pages) */}
-      <ExploreLinks locale={locale} />
+        <ExploreLinks locale={locale} />
 
       {/* Top National Suburbs + Nationwide Chinese Hubs */}
       <section className="grid gap-6 lg:grid-cols-2">
@@ -293,48 +293,10 @@ export function HomeView({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      {/* Free Tools & Guide Promo */}
-      <section className="grid gap-4 md:grid-cols-2">
-        <Link
-          href={withLocale(locale, "/tools/gap-fee-calculator")}
-          className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-emerald-400 hover:shadow-md"
-        >
-          <Calculator className="h-8 w-8 text-emerald-700" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-bold text-slate-900 group-hover:text-emerald-800">
-            {isZh ? "2026 澳洲 Medicare 报销与 Gap 差价计算器" : "2026 Medicare Rebate & Gap Fee Calculator"}
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            {isZh
-              ? "一键计算普通 GP (Item 23)、长时问诊 (Item 36)、心理健康计划与儿童牙科 (CDBS) 的真实 Medicare 报销额与全家每年省钱总额。"
-              : "Estimate your out-of-pocket gap for MBS Item 23, Item 36, Mental Health plans, and Child Dental (CDBS) and compare possible out-of-pocket costs."}
-          </p>
-          <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
-            {isZh ? "打开免费计算器" : "Open free calculator"}{" "}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </span>
+        <Link href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}>
+          {isZh ? "澳洲 Bulk Billing 指南" : "How bulk billing works in Australia"}
         </Link>
-
-        <Link
-          href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}
-          className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-emerald-400 hover:shadow-md"
-        >
-          <BookOpen className="h-8 w-8 text-emerald-700" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-bold text-slate-900 group-hover:text-emerald-800">
-            {isZh
-              ? "2026 澳洲 Bulk Billing 看病与报销全攻略"
-              : "2026 Australian Bulk Billing Guide (BBPIP & Gap Fees)"}
-          </h2>
-          <p className="mt-1.5 text-sm text-slate-600">
-            {isZh
-              ? "一文读懂全额报销与混合收费区别、2025 年 11 月 BBPIP 新政、预约前防踩坑必问清单、免费急诊 UCC 与 MRI 转诊规则。"
-              : "Plain-English guide to bulk vs mixed billing, the Nov 2025 BBPIP incentives, questions to ask reception before booking, Urgent Care Clinics, and MRI referrals."}
-          </p>
-          <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
-            {isZh ? "阅读 2026 避坑指南" : "Read the 2026 guide"}{" "}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </Link>
-      </section>
+      </details>
     </div>
   );
 }

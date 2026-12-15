@@ -122,7 +122,7 @@ class BillingTests(unittest.TestCase):
         updated = {**SITE, "curated": True}
         self.assertIsNone(public_item(updated, dict(billing="unknown"), None, "all", TODAY))
         entry = public_item(updated, result, None, "unknown", TODAY)
-        self.assertEqual(entry["state"], "conditional")
+        self.assertEqual(entry["state"], "review")
         self.assertNotIn("confirmation", entry)
         old = public_item({**SITE, "slug": "old"}, dict(billing="unknown"), None, "unknown", TODAY)
         self.assertEqual(old["state"], "review")

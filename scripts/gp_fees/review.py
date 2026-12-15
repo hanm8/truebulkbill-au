@@ -2,11 +2,35 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 CONFIRMATIONS = HERE.parents[1] / "web" / "src" / "data" / "practice-confirmations.json"
+
+
+# The audit cache can contain amount hints for internal checks. They must
+# stay out of any report, export or patient-facing policy.
+PRICE = re.compile(r"[$＄]|\bAUD\b|\d\s*(?:元|澳元|澳币|dollars?|cents?)", re.IGNORECASE)
+RULE_KINDS = {"age", "card", "doctor", "time", "paid", "check", "phone", "extra"}
+
+
+def reviewed_policy(policy):
+    lines = policy.get("lines", [])
+    if not isinstance(lines, list) or any(
+        not isinstance(rule, dict)
+        or set(rule) != {"kind", "en", "zh"}
+        or rule["kind"] not in RULE_KINDS
+        or any(not isinstance(rule[lang], str) or not rule[lang].strip() for lang in ("en", "zh"))
+        for rule in lines
+    ):
+        raise ValueError("Provide a bilingual, supported eligibility rule")
+    en = " ".join(rule["en"] for rule in lines) if lines else policy.get("note", "")
+    zh = "".join(rule["zh"] for rule in lines) if lines else policy.get("zh", "")
+    if not en or not zh or PRICE.search(en) or PRICE.search(zh):
+        raise ValueError("Use bilingual conditions without prices")
+    return {"en": en, "zh": zh, **({"lines": lines} if lines else {})}
 
 
 def public_url(value):
@@ -31,6 +55,13 @@ def rows_for_report(audit, snapshot, confirmations):
         key = row["key"]
         p = practices.get(key, {})
         c = confirmations.get(key) if p else None
+        if c and any(PRICE.search(c.get(k) or "") for k in ("summary", "summaryZh")):
+            c = None
+        policy = p.get("policy", {})
+        text = policy.get("zh") or (row.get("reviewNoteZh") if not p else "") or ""
+        lines = policy.get("lines", [])
+        if PRICE.search(text) or any(PRICE.search(line["zh"]) for line in lines):
+            text, lines = "", []
         # Include only the reviewed, public attributes. No private submissions,
         # internal notes, logs, contacts, identity tokens or raw HTML.
         yield {
@@ -42,7 +73,8 @@ def rows_for_report(audit, snapshot, confirmations):
             "web": public_url(row.get("website")),
             "booking": public_url(row.get("hotdocUrl")),
             "bookingPolicy": row.get("hotdoc") or "unknown",
-            "policy": p.get("policy", {}).get("zh") or row.get("reviewNoteZh") or "",
+            "policy": text,
+            "rules": [{"kind": line["kind"], "zh": line["zh"]} for line in lines],
             "checked": p.get("checkedAt") or row.get("reviewedOn"),
             "match": p.get("state") or row["comparison"],
             "webPolicy": row.get("webPolicy") or "unknown",
@@ -52,8 +84,6 @@ def rows_for_report(audit, snapshot, confirmations):
             "visible": bool(p),
             "manual": bool(row.get("manualReview")),
             "fetch": row["fetch"],
-            "price": row.get("standardFeeCandidate"),
-            "priceSource": public_url(row.get("standardFeeSource")),
             "confirmation": {
                 k: c.get(k)
                 for k in (

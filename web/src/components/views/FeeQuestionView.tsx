@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { FeeExample } from "@/components/FeeExample";
 import { NearMeFinder } from "@/components/NearMeFinder";
-import { VisitQuote } from "@/components/VisitQuote";
 import { Crumbs, JsonLd } from "@/components/seo/SeoParts";
 import { localFeePages, localGPPath, questions, questionSlugs, type QuestionSlug } from "@/lib/fee-questions";
 import { SITE_URL, withLocale, type Locale } from "@/lib/i18n";
@@ -13,7 +12,7 @@ export function FeeLinks({ locale, skip, areas = true }: { locale: Locale; skip?
   const zh = locale === "zh";
   return (
     <nav className="fee-links" aria-label={zh ? "GP 问诊费用与附近诊所" : "GP fee questions and nearby clinics"}>
-      <h2>{zh ? "预约前，先查问诊费用" : "Check GP costs before you book"}</h2>
+      <h2>{zh ? "预约前，先查免自付条件" : "Check bulk billing before you book"}</h2>
       <div>
         {questionSlugs
           .filter((key) => key !== skip)
@@ -32,7 +31,7 @@ export function FeeLinks({ locale, skip, areas = true }: { locale: Locale; skip?
       </div>
       {areas && (
         <p>
-          {zh ? "墨尔本 GP 收费查询" : "Compare GP fees in Melbourne"}
+          {zh ? "墨尔本 GP 免自付条件" : "Bulk billing in Melbourne"}
           {Object.entries(localFeePages).map(([slug, area]) => (
             <Link key={slug} href={withLocale(locale, localGPPath(slug))}>
               {area.name}
@@ -92,13 +91,7 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
       <header className="fee-head">
         <h1>{title}</h1>
         <p>{answer}</p>
-        {!eligibility && (
-          <a className="find-jump" href="#finder">
-            {t("Find nearby GPs", "查找附近 GP")} ↓
-          </a>
-        )}
       </header>
-      {!eligibility && <VisitQuote locale={locale} />}
       <NearMeFinder locale={locale} context={q.kind} />
       {eligibility && <FeeExample example="ages" locale={locale} />}
       <section className="fee-explainer">
@@ -106,15 +99,15 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
           <h2>
             {eligibility
               ? t("Does my situation qualify?", "我的情况可以全额结算吗？")
-              : t("Why can two visits cost different amounts?", "为什么同一家诊所两次收费不同？")}
+              : t("When could I be charged?", "哪些情况需要付费？")}
           </h2>
           {eligibility ? (
             <dl>
               <dt>{t("Adult with Medicare", "持 Medicare 卡的成人")}</dt>
               <dd>
                 {t(
-                  "Choose “Any patient”, then “Bulk billing” after searching. This shows general listings. Check that the doctor and service you want are included.",
-                  "选择“不限人群”，搜索后点“全额结算”。请向诊所确认所选医生和服务是否包括在内。",
+                  "Select your age and “Medicare only” to see general listings. Check your doctor and appointment time.",
+                  "选好年龄和“仅持 Medicare 卡”，再确认医生和预约时段。",
                 )}
               </dd>
               <dt>{t("Children and teenagers", "儿童和青少年")}</dt>
@@ -144,8 +137,8 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
               <dt>{t("Same clinic, different patient", "同一诊所，不同患者")}</dt>
               <dd>
                 {t(
-                  "A mixed billing clinic may bulk bill a child but charge a parent. Ask for each person’s fee if you’re booking together.",
-                  "混合收费诊所可能为孩子全额结算，却向家长收取私人费用。一起预约时要分别询价。",
+                  "A mixed billing clinic may bulk bill a child but charge a parent. Ask for each person’s eligibility if you’re booking together.",
+                  "混合收费诊所可能为孩子全额结算，却向家长收取私人费用。一起预约时要分别确认。",
                 )}
               </dd>
               <dt>{t("Same patient, different appointment", "同一患者，不同预约")}</dt>
@@ -158,8 +151,8 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
               <dt>{t("One visit, multiple services", "一次就诊，多项服务")}</dt>
               <dd>
                 {t(
-                  "A bulk billed GP consultation may be accompanied by a separately charged service. Ask for each item and the total before agreeing.",
-                  "一次就诊中，普通问诊可以全额结算，其他服务却可能另行收费。请先确认各项费用和总额。",
+                  "A bulk billed GP consultation may be accompanied by a separately charged service. Ask which services are covered.",
+                  "一次就诊中，普通问诊可以全额结算，其他服务却可能另行收费。请确认哪些服务属于免自付范围。",
                 )}
               </dd>
             </dl>
@@ -170,13 +163,13 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
           <blockquote lang="en-AU">
             {eligibility
               ? "“Will this doctor bulk bill my appointment at that time? Do I need to bring a particular card?”"
-              : "“How much do I pay on the day? How much can I get back from Medicare, and are there any extra fees?”"}
+              : "“Will this GP bulk bill my visit? Are any services charged separately?”"}
           </blockquote>
           {zh && (
             <p>
               {eligibility
                 ? "这位医生在这个时段能为我全额结算吗？需要带哪种卡？"
-                : "当天要先付多少钱？Medicare 预计退多少？还有其他费用吗？"}
+                : "这位医生能为本次问诊免除自付吗？有没有另行收费的项目？"}
             </p>
           )}
           <p>
@@ -186,7 +179,7 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
                   "搜索会同时列出普通全额结算及明确符合所选条件的记录。最终请向诊所核实。",
                 )
               : t(
-                  "A mixed practice may appear under “Conditional” if we know its rules, or “Check first” if its fees are unclear.",
+                  "A mixed practice may appear under “Conditions” if we know its rules, or “Check first” if its fees are unclear.",
                   "已知条件的诊所会出现在“有条件”下，收费信息不清的则列在“待确认”下。",
                 )}
           </p>

@@ -55,6 +55,8 @@ test("invite is clinic-scoped and cannot be recovered from stored or public resp
   const result = await get.json();
   assert.deepEqual(Object.keys(result).sort(), ["clinic", "confirmedAt", "policy"]);
   assert.equal(result.clinic.name, clinic.name);
+  store.record.policy.standardFee = 55;
+  assert.equal((await (await request()).json()).policy.standardFee, null);
   assert.equal((await request("GET", undefined, makeInvite(clinic).token)).status, 401);
   assert.equal((await request("GET", undefined, "")).status, 401);
   store.record.state = "revoked";
@@ -119,6 +121,10 @@ test("identity and editorial review required, notes excluded, expiry and withdra
     { attested: false },
     { identityChecked: false },
     { summary: "" },
+    { summary: "There is a $70 fee." },
+    { summary: "AUD 75" },
+    { summaryZh: "收取 60 澳元" },
+    { summaryZh: "＄25" },
     { state: "rejected" },
     { reviewedAt: new Date(now + 1).toISOString() },
     { policy: { ...body.policy, billing: "unknown", childUnder: null } },
@@ -126,7 +132,7 @@ test("identity and editorial review required, notes excluded, expiry and withdra
     assert.deepEqual(approvedSnapshot([{ ...approved, ...change }], now), {});
   }
   const snapshot = approvedSnapshot([approved], now);
-  assert.equal(snapshot[clinic.key].standardFee, 88.55);
+  assert.equal(Object.hasOwn(snapshot[clinic.key], "standardFee"), false);
   assert.equal(snapshot[clinic.key].childUnder, 16);
   assert(!JSON.stringify(snapshot).includes("Private operator note"));
   assert(!JSON.stringify(snapshot).includes("Example Street"));

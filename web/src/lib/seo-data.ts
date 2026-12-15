@@ -81,7 +81,7 @@ export function getCityData(slug: string): CityData | undefined {
   const clinics: ClinicWithDistance[] = [];
   for (const c of ALL_CLINICS) {
     const dist = haversineKm(city.lat, city.lng, c.lat, c.lng);
-    if (dist <= CITY_RADIUS_KM) clinics.push({ ...c, distanceKm: Math.round(dist * 10) / 10 });
+    if (dist <= CITY_RADIUS_KM) clinics.push({ ...c, distanceKm: dist });
   }
   clinics.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || a.name.localeCompare(b.name));
 

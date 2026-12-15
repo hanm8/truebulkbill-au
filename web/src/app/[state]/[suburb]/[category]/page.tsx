@@ -1,11 +1,13 @@
-import { LocalGPView, areaMeta } from "@/components/views/LocalGPView";
-import { feeArea, localFeePages } from "@/lib/fee-questions";
+import { LocalGPView, areaMeta, gpArea } from "@/components/views/LocalGPView";
+import { localFeePages } from "@/lib/fee-questions";
 import type { Metadata } from "next";
 import { ALL_SUBURBS, CATEGORY_META, getClinicsForSuburb } from "@/lib/clinics";
 import { buildAlternates } from "@/lib/i18n";
 import { SuburbCategoryView } from "@/components/views/SuburbCategoryView";
 
 export const dynamicParams = true;
+// Refresh the directory evidence on ordinary statically generated area pages.
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   const params: { state: string; suburb: string; category: string }[] = [];
@@ -29,7 +31,7 @@ export async function generateMetadata({
   params: Promise<{ state: string; suburb: string; category: string }>;
 }): Promise<Metadata> {
   const { state, suburb, category } = await params;
-  const area = feeArea(state, suburb, category);
+  const area = gpArea(state, suburb, category);
   if (area) return areaMeta(area, suburb, "en");
   const catMeta = CATEGORY_META[category];
   if (!catMeta) return {};
@@ -49,7 +51,7 @@ export default async function SuburbCategoryPage({
   params: Promise<{ state: string; suburb: string; category: string }>;
 }) {
   const { state, suburb, category } = await params;
-  const area = feeArea(state, suburb, category);
+  const area = gpArea(state, suburb, category);
   if (area) return <LocalGPView slug={suburb} area={area} locale="en" />;
   return <SuburbCategoryView stateSlug={state} suburbSlug={suburb} categorySlug={category} locale="en" />;
 }

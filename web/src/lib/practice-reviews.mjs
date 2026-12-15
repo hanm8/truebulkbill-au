@@ -175,7 +175,8 @@ export async function handlePractice(req, storeFactory = privateStore) {
     if (record.state !== "invited") return reply(409);
     if (req.method === "GET") {
       const { clinic, policy, confirmedAt } = record;
-      return reply(200, { clinic, policy, confirmedAt });
+      // Never return a legacy dollar amount from an already-issued invitation.
+      return reply(200, { clinic, policy: { ...policy, standardFee: null }, confirmedAt });
     }
     if (req.method !== "POST") return reply(405);
     const body = await parseBody(req);
@@ -192,6 +193,10 @@ export async function handlePractice(req, storeFactory = privateStore) {
   } catch {
     return reply(503);
   }
+}
+
+export function containsPrice(value) {
+  return /[$＄]|\bAUD\b|\d\s*(?:元|澳元|澳币|dollars?|cents?)/iu.test(value ?? "");
 }
 
 export function approvedSnapshot(records, now = Date.now()) {
@@ -217,12 +222,13 @@ export function approvedSnapshot(records, now = Date.now()) {
       r.policy.billing === "unknown" ||
       typeof r.summary !== "string" ||
       (r.policy.billing === "conditional" && !r.summary.trim()) ||
+      containsPrice(r.summary) || containsPrice(r.summaryZh) ||
       r.summary.length > 240 ||
       /[<>\r\n]/.test(r.summary)
     )
       continue;
     // The note is private. Publish only the summary explicitly checked by the operator.
-    const { note, ...policy } = r.policy;
+    const { note, standardFee, ...policy } = r.policy;
     verified[key] = {
       ...policy,
       summary: r.summary,

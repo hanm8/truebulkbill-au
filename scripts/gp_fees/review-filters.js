@@ -67,9 +67,6 @@ function subset(rows, filters) {
       case "duplicate":
         if (!r.duplicate) return false;
         break;
-      case "amount":
-        if (r.price == null) return false;
-        break;
       case "recheck":
         if (r.match !== "review" && !r.outdated) return false;
         break;

@@ -47,12 +47,93 @@ test("postcodes retain leading zeros and places lacking a listing use their own 
   assert.equal(nearby.resolvedLocation, "Box Hill South VIC 3128");
   assert.equal(searchClinics({ q: "ThisPlaceDoesNotExistXYZ" }).total, 0);
 });
+test("postcodes are places, never substrings in street numbers", () => {
+  const find = (q) => searchClinics({ q, category: "gp", limit: 5 });
+  for (const q of ["316", "123", "99999", "3163 NSW", "VIC 316", "9999"]) {
+    assert.equal(find(q).total, 0, q);
+  }
+  const postcode = find("3163");
+  assert.equal(postcode.postcodeAreas.length, 3);
+  for (const q of ["3163 VIC", "VIC 3163", "VIC, 3163, Australia", "3163 Australia"]) {
+    assert.deepEqual(find(q), postcode, q);
+  }
+  for (const q of ["3163 Carnegie", "Carnegie 3163 VIC", "3163 Carnegie VIC"]) {
+    assert.deepEqual(find(q), find("Carnegie VIC 3163"), q);
+  }
+  assert.deepEqual(find("Glen Huntley"), find("Glen Huntly"));
+  assert.deepEqual(find("NT 0800"), find("0800"));
+});
 test("an exact suburb list never invents a zero distance for a whole suburb", () => {
   const { exact, nearby } = getClinicsForSuburb("vic", "box-hill");
   assert(exact.length > 1);
   assert(exact.every((c) => c.distanceKm === undefined));
   assert(nearby.every((c) => c.distanceKm >= 0 && c.distanceKm <= 10));
   assert(nearby.every((c, i) => i === 0 || c.distanceKm >= nearby[i - 1].distanceKm));
+});
+test("suburb GP pages use the finder’s nearest five, even across suburb boundaries", () => {
+  for (const q of ["Box Hill VIC 3128", "South Brisbane QLD 4101", "Murrumbeena VIC 3163"]) {
+    const { result, localOnly } = lib.gpAreaResults(q);
+    assert.equal(localOnly, false);
+    assert.deepEqual(result, searchClinics({ q, category: "gp", limit: 5 }));
+    assert(result.results.length > 0);
+    if (!q.startsWith("Box Hill")) assert.notEqual(result.results[0].suburb, result.localArea);
+  }
+});
+test("a street or shopping centre cannot displace an address locality and break a clinic link", () => {
+  const original = require("../src/data/clinics.json");
+  for (const [text, name] of [
+    ["17 Woodford Street", "Maclean"],
+    ["via Alice Springs", "Ampilatwatja"],
+    ["141 Maudsland Road", "Oxenford"],
+  ]) {
+    const raw = original.find((c) => c.address.includes(text) && c.category === "gp");
+    assert(raw);
+    const clinic = lib.getClinicBySlug(raw.slug);
+    assert.equal(clinic.suburb, name);
+    for (const k of ["id", "slug", "lat", "lng", "address", "postcode"]) assert.equal(clinic[k], raw[k]);
+  }
+  const alice = lib.getSuburb("nt", "alice-springs");
+  assert.equal(alice.postcode, "0870");
+  assert.equal(searchClinics({ q: "Alice Springs" }).resolvedLocation, "Alice Springs NT 0870");
+  assert.equal(lib.getSuburb("nsw", "woodford").postcode, "2778");
+  assert(!searchClinics({ q: "Woodford NSW", category: "gp" }).results.some((c) => c.postcode === "2463"));
+});
+test("grouping clinics by their address preserves directory counts and existing URLs", () => {
+  const base = require("../src/data/suburbs.json");
+  for (const s of base) assert(lib.getSuburb(s.stateSlug, s.suburbSlug));
+  const totals = new Map();
+  for (const c of lib.ALL_CLINICS) {
+    const place = lib.getSuburb(c.state.toLowerCase(), c.suburbSlug);
+    assert(place, c.name);
+    const counts = totals.get(place) || { total: 0, gp: 0 };
+    counts.total++;
+    if (c.category === "gp") counts.gp++;
+    totals.set(place, counts);
+  }
+  for (const s of lib.ALL_SUBURBS) {
+    assert.deepEqual(totals.get(s), { total: s.totalClinics, gp: s.gpCount }, s.suburb);
+  }
+  assert.equal(totals.size, lib.DATASET_STATS.totalSuburbs);
+});
+test("wide rural areas retain local addresses beyond the default radius without changing a GPS search", () => {
+  const q = "Broken Hill NSW 2880";
+  const nearby = searchClinics({ q, category: "gp" });
+  assert.equal(nearby.total, 0);
+  assert.equal(nearby.localOutsideRadius, true);
+  const area = lib.gpAreaResults(q);
+  assert.equal(area.localOnly, true);
+  assert(area.result.total > 0);
+  assert.equal(area.result.addressOnly, true);
+  assert(area.result.results.every((c) => c.suburb.toLowerCase() === "broken hill" && c.distanceKm == null));
+  assert.deepEqual(area.result, searchClinics({ q, category: "gp", localOnly: true, limit: 5 }));
+  const gps = searchClinics({ lat: -32.321087, lng: 141.55287, category: "gp" });
+  assert.equal(gps.total, 0);
+  assert.equal(gps.localOutsideRadius, undefined);
+});
+test("clinic-derived reference points never put a patient at a practice", () => {
+  const result = searchClinics({ q: "Erina Fair NSW 2250", category: "gp" });
+  assert.equal(result.listingCentre, true);
+  assert(!result.results.some((c) => c.distanceKm === 0));
 });
 test("booking and weekend filters remain scoped to the search radius", () => {
   const { results } = searchClinics({
@@ -102,7 +183,14 @@ test("3163 keeps three independent location choices including Murrumbeena withou
     assert(area.total > 0);
     const [, , lat, lng] = index[postcode].find(([n]) => n === name);
     const c = area.results[0];
-    assert.equal(c.distanceKm, Math.round(lib.haversineKm(lat, lng, c.lat, c.lng) * 10) / 10);
+    const distance = lib.haversineKm(lat, lng, c.lat, c.lng);
+    const precision = distance < 1 ? 100 : 10;
+    assert.equal(c.distanceKm, Math.round(distance * precision) / precision);
+    const distances = area.results.map((row) => lib.haversineKm(lat, lng, row.lat, row.lng));
+    assert(
+      distances.every((km, i) => !i || km >= distances[i - 1]),
+      name + " nearest first before rounding",
+    );
     return c.id;
   });
   assert(new Set(first).size > 1);
@@ -188,17 +276,19 @@ test("only an approved and current clinic policy takes priority over independent
   assert.equal(result.billingStatus, "100_percent_bulk_billing");
   assert.equal(result.gpEvidence.state, "review");
   assert.equal(result.acceptingNewPatients, true);
-  assert.equal(gp.gpLabel(result.gpEvidence, "zh"), "全额结算");
+  assert.equal(gp.gpLabel(result.gpEvidence, "zh"), "可免自付");
   const privateClinic = render({ [key]: { ...confirmed, billing: "private", standardFee: 90 } });
-  assert.match(privateClinic.billingNote, /A\$90.00/);
-  assert.equal(privateClinic.billingBadge, "Private billing");
+  assert.doesNotMatch(privateClinic.billingNote, /\$/);
+  assert.equal(Object.hasOwn(privateClinic.gpEvidence.confirmation, "standardFee"), false);
+  assert.equal(render({ [key]: { ...confirmed, summary: "Gap $90" } }).gpEvidence.confirmation, undefined);
+  assert.equal(privateClinic.billingBadge, "Fee applies");
   const warmExpired = gp.currentGP(result, Date.parse(confirmed.expiresAt));
   assert.equal(warmExpired.gpEvidence.confirmation, undefined);
   assert.equal(warmExpired.billingStatus, "medicare_eligible_confirm_bulk_bill");
   const expired = render({ [key]: confirmed }, Date.parse(confirmed.expiresAt));
   assert.equal(expired.gpEvidence.confirmation, undefined);
   assert.equal(expired.gpEvidence.policy, undefined);
-  assert.equal(expired.billingBadge, "Confirm fees first");
+  assert.equal(expired.billingBadge, "Check with clinic");
 });
 
 test("nearby GP search stays nearest first at 25 km, with counts before pagination", () => {
@@ -308,7 +398,10 @@ test("map and list use the same combined GP filters and reject unknown options",
   );
   function submit(fields) {
     return route.POST(
-      new Request("https://truebulkbill.com.au/api/clinics", { method: "POST", body: new URLSearchParams(fields) }),
+      new Request("https://truebulkbill.com.au/api/clinics", {
+        method: "POST",
+        body: new URLSearchParams(fields),
+      }),
     );
   }
   const values = {
@@ -330,8 +423,34 @@ test("map and list use the same combined GP filters and reject unknown options",
     a.results.map((r) => r.id),
     b.results.slice(0, 3).map((r) => r.id),
   );
-  for (const key of ["visitor", "billing", "evidence"]) {
+  for (const key of ["visitor", "billing", "evidence", "age", "card", "day"]) {
     assert.equal((await submit({ ...values, [key]: "wrong" })).status, 400);
+  }
+  for (const invalid of [
+    { lat: "-37", lng: "bad" },
+    { lng: "145" },
+    { lat: "92", lng: "145" },
+    { lat: "-37", lng: "181" },
+    { lat: " ", lng: "145" },
+    { day: "sat", weekendOnly: "true" },
+    { visitor: "child", age: "age16" },
+    { card: "unknown" },
+    { day: "tomorrow" },
+  ])
+    assert.equal((await submit(invalid)).status, 400);
+  const visit = { q: "Glen Huntly VIC 3163", age: "child", card: "healthCare", day: "sat" };
+  const filtered = await (await submit({ ...visit, limit: "5" })).json();
+  const pins = await (await submit({ ...visit, mode: "map" })).json();
+  assert.equal(filtered.total, pins.total);
+  assert(filtered.total > 0);
+  for (const [index, c] of filtered.results.entries()) {
+    const pin = pins.results[index];
+    assert.equal(pin.id, c.id);
+    assert.equal(pin.distanceKm, c.distanceKm);
+    assert.equal(pin.billingBadge, c.billingBadge);
+    assert.equal(pin.gpEvidence.appointment.day, "sat");
+    assert.deepEqual(gp.visitRules(pin.gpEvidence), gp.visitRules(c.gpEvidence));
+    assert(gp.openOn(c, "sat"));
   }
   assert.equal((await submit({ ...values, category: "mental-health" })).status, 400);
   const extra = await (await submit({ q: "3163", visitor: "child" })).json();
@@ -345,4 +464,120 @@ test("quote compares one clinic fee with one rebate using cents", () => {
   assert.equal(quotedGap("0", "0"), 0);
   for (const v of ["", "-1", "4.123", "1e3", "NaN", "Infinity", " "]) assert.equal(quotedGap(v, "0"), null);
   assert.equal(quotedGap("35", "40"), null);
+});
+
+test("coordinates return the true nearest five across suburb borders, including ties hidden by display rounding", () => {
+  const { formatClinicDistance } = compileModule("src/lib/clinic-distance.ts");
+  assert.equal(formatClinicDistance(0.001, "en"), "< 10 m");
+  assert.equal(formatClinicDistance(0.339, "zh"), "340 米");
+  assert.equal(formatClinicDistance(1.477, "en"), "1.5 km");
+  assert.equal(formatClinicDistance(0.999, "zh"), "1 公里");
+  const places = require("../src/data/postcodes_index.json")["3163"];
+  for (const [, , lat, lng] of places) {
+    const distance = (c) => lib.haversineKm(lat, lng, c.lat, c.lng);
+    const expected = lib.ALL_CLINICS.filter((c) => c.category === "gp" && distance(c) <= 25).sort(
+      (a, b) => distance(a) - distance(b),
+    );
+    for (const limit of [5, 10, 120]) {
+      const finder = searchClinics({ category: "gp", lat, lng, limit });
+      assert.equal(finder.total, expected.length);
+      assert.deepEqual(
+        finder.results.map((c) => c.id),
+        expected.slice(0, limit).map((c) => c.id),
+      );
+      assert.equal(finder.localArea, undefined);
+    }
+  }
+});
+
+test("weekend opening hours cannot grant no-gap status or override a published day exception", () => {
+  const general = { state: "consistent", government: true };
+  const base = {
+    category: "gp",
+    gpEvidence: general,
+    openSunday: true,
+    billingStatus: "100_percent_bulk_billing",
+  };
+  assert.equal(gp.openOn(base, "sun"), true);
+  assert.equal(gp.openOn(base, "sat"), false);
+  const check = gp.withAppointment(base, "sun");
+  assert.equal(gp.billingGroup(check.gpEvidence), "review");
+  assert.notEqual(check.billingStatus, "100_percent_bulk_billing");
+  assert.match(gp.visitRules(check.gpEvidence)[0].en, /Call.*Sunday/);
+  const practice = {
+    ...base,
+    open7Days: true,
+    gpEvidence: { ...general, hours: { sat: "listed", sun: "closed" } },
+  };
+  assert.equal(gp.openOn(practice, "sun"), false);
+  assert.equal(gp.billingGroup(gp.withAppointment(practice, "sat").gpEvidence), "general");
+  const limited = {
+    ...base,
+    gpEvidence: {
+      state: "conditional",
+      government: false,
+      conditions: { childUnder: 16, weekdaysOnly: true },
+      hours: { sat: "paid", sun: "open" },
+      policy: {
+        lines: [
+          { kind: "age", zh: "未满16岁", en: "Under 16" },
+          { kind: "paid", zh: "周六收费", en: "Saturday fee" },
+        ],
+      },
+    },
+  };
+  const paid = gp.withAppointment(limited, "sat");
+  assert.equal(gp.billingGroup(paid.gpEvidence), "private");
+  assert.deepEqual(
+    gp.visitRules(paid.gpEvidence).map((r) => r.kind),
+    ["paid"],
+  );
+  assert.equal(gp.gpNote(paid.gpEvidence, "zh"), "周六收费");
+  assert.match(gp.gpNote(gp.withAppointment(limited, "sun").gpEvidence, "en"), /weekdays only/);
+  assert.equal(gp.billingGroup(limited.gpEvidence), "conditional");
+});
+
+test("age and card offer separate routes, with no invented DVA entitlement", () => {
+  const conditional = { state: "conditional", conditions: { childUnder: 16, pension: true } };
+  assert.equal(gp.matchesPatient(conditional, "child", "medicare"), true);
+  assert.equal(gp.matchesPatient(conditional, "age16", "medicare"), false);
+  assert.equal(gp.matchesPatient(conditional, "age16", "pension"), true);
+  assert.equal(gp.matchesPatient(conditional, "adult", "healthCare"), false);
+  assert.equal(gp.matchesPatient(conditional, "child", "dva"), false);
+  assert.equal(gp.matchesPatient({ ...conditional, conditions: { dvaGold: true } }, "adult", "dva"), true);
+  assert.equal(gp.matchesPatient({ state: "government_only" }, "adult", "dva"), false);
+  assert.equal(gp.matchesPatient({ state: "review" }, "adult", "medicare"), false);
+  assert.equal(gp.billingGroup({ state: "conditional" }), "review");
+});
+
+test("published conditions describe actual criteria in both languages without fee amounts", () => {
+  const { practices } = require("../src/data/gp-fees.json");
+  const conditionals = practices.filter((r) => r.state === "conditional");
+  assert(conditionals.length);
+  for (const c of practices) {
+    assert.doesNotMatch(JSON.stringify(c.policy ?? {}), /[$＄]|\bAUD\b|\d\s*(?:澳元|元|澳币|dollars?)/iu);
+    assert.equal(Object.hasOwn(c, "standardFee"), false);
+    if (c.state === "conditional") {
+      assert(
+        c.policy?.lines?.some((line) => ["age", "card", "doctor"].includes(line.kind)),
+        c.name,
+      );
+      for (const row of c.policy.lines) assert(row.zh && row.en);
+    }
+  }
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const update = {
+    billing: "all",
+    standardFee: 87,
+    note: "private",
+    summary: "All eligible visits.",
+    confirmedAt: "2026-12-01",
+    reviewedAt: "2026-12-02",
+    expiresAt: "2027-01-15",
+    newPatients: "unknown",
+  };
+  const safe = gp.activeConfirmation(update, now);
+  assert(safe && !("standardFee" in safe) && !("note" in safe));
+  assert.equal(gp.activeConfirmation({ ...update, summaryZh: "收费 30 澳元" }, now), undefined);
+  assert.equal(gp.activeConfirmation({ ...update, summary: "Fee $35" }, now), undefined);
 });

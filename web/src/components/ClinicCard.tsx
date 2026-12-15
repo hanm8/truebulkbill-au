@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { billingGroup, currentGP } from "@/lib/gp-fees";
+import { billingGroup, currentGP, openOn } from "@/lib/gp-fees";
+import { formatClinicDistance } from "@/lib/clinic-distance";
+import { GPVisitRules } from "./GPVisitRules";
 import { ClinicConfirmation } from "./ClinicConfirmation";
 import {
   MapPin,
   Phone,
   Globe,
-  Stethoscope,
+  CircleCheck,
+  CircleHelp,
+  Users,
+  CircleAlert,
   Star,
   Info,
   Navigation,
@@ -24,33 +29,15 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
   const href = withLocale(locale, "/clinic/" + c.slug);
   const tel = "tel:" + c.phone?.replace(/[^+\d]/g, "");
   const map = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(c.name + " " + c.address);
-  const gp = c.category === "gp" && c.billingStatus === "100_percent_bulk_billing";
+  const distance = c.distanceKm;
   const urgent = c.category === "urgent-care";
   const scan = c.category === "mri-imaging" ? "MRI" : c.category === "pet-imaging" ? "PET" : "";
   const gpStatus = c.category === "gp" ? billingGroup(c.gpEvidence) : null;
+  const callFirst = gpStatus === "review" && !!c.phone;
   const evidence = c.gpEvidence;
   const approved = evidence?.confirmation;
-  const fromPractice = approved && ((locale === "zh" && approved.summaryZh) || approved.summary);
-  const note =
-    fromPractice ||
-    (approved
-      ? gpStatus === "private"
-        ? t("Ask about the full fee and Medicare rebate.", "请核对问诊总费和 Medicare 报销金额。")
-        : t("Check costs for other services.", "其他服务请确认费用。")
-      : evidence?.policy?.[locale] ||
-        (gpStatus === "review"
-          ? t(
-              "Fees vary or the policy is unclear. Ask reception before booking.",
-              "收费资料不明确，请在预约前联系诊所。",
-            )
-          : gpStatus === "conditional"
-            ? t("Ask which patients, doctors and times qualify.", "请核对适用人群、医生和时段。")
-            : gpStatus === "private"
-              ? t("Ask about the consultation fee and rebate.", "请确认问诊总费和报销金额。")
-              : t(
-                  "For eligible Medicare GP visits. Check any extras.",
-                  "适用于符合条件的 Medicare GP 问诊，请核对额外费用。",
-                )));
+  const saturday = openOn(c, "sat");
+  const sunday = openOn(c, "sun");
   const source = !evidence
     ? ""
     : evidence.state === "consistent"
@@ -60,15 +47,25 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
           ? t("Government and clinic sources", "政府和诊所资料")
           : t("Government finder", "政府名录")
         : t("Clinic website", "诊所官网");
-  const Icon = gp ? Stethoscope : urgent ? Star : Info;
-  const label =
+  const Icon =
     gpStatus === "general"
-      ? t("Bulk billing listed", "全额结算")
-      : urgent
-        ? t("Free Medicare urgent care", "Medicare 免费紧急护理")
-        : scan
-          ? "Medicare " + scan + t(" · Confirm gap", " · 请确认自付费用")
-          : localizeClinicBadge(c, locale);
+      ? CircleCheck
+      : gpStatus === "conditional"
+        ? Users
+        : gpStatus === "review"
+          ? CircleHelp
+          : gpStatus === "private"
+            ? CircleAlert
+            : urgent
+              ? Star
+              : Info;
+  const label = gpStatus
+    ? localizeClinicBadge(c, locale)
+    : urgent
+      ? t("Free Medicare urgent care", "Medicare 免费紧急护理")
+      : scan
+        ? "Medicare " + scan + t(" · Confirm gap", " · 请确认自付费用")
+        : localizeClinicBadge(c, locale);
   const languages = c.languages
     ?.filter((l) => ["Chinese", "Mandarin", "Cantonese"].includes(l))
     .map((l) => t(l, l === "Mandarin" ? "普通话" : l === "Cantonese" ? "粤语" : "中文"))
@@ -80,16 +77,24 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
           <div className="badges">
             <span
               className={
-                gpStatus === "general" ? "gp" : gpStatus === "review" ? "uncertain" : urgent ? "urgent" : "confirm"
+                gpStatus === "general"
+                  ? "gp"
+                  : gpStatus === "review"
+                    ? "uncertain"
+                    : gpStatus === "private"
+                      ? "has-fee"
+                      : urgent
+                        ? "urgent"
+                        : "confirm"
               }
             >
               <Icon size={16} aria-hidden />
               {label}
             </span>
-            {c.distanceKm != null && (
+            {distance != null && (
               <span>
                 <Navigation size={13} aria-hidden />
-                {c.distanceKm === 0 ? "< 0.1" : c.distanceKm} {t("km", "公里")}
+                {formatClinicDistance(distance, locale)}
               </span>
             )}
             <ClinicConfirmation clinic={c} locale={locale} />
@@ -108,18 +113,19 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
                 {languages || t("Chinese", "中文服务")}
               </span>
             )}
-            {(c.openWeekends || c.open7Days || c.openSaturday || c.openSunday) && (
-              <span>
-                <Clock />
-                {c.open7Days
-                  ? t("Open 7 days", "每天营业")
-                  : c.openSaturday && !c.openSunday
-                    ? t("Open Saturday", "周六营业")
-                    : c.openSunday && !c.openSaturday
-                      ? t("Open Sunday", "周日营业")
-                      : t("Open weekends", "周末营业")}
-              </span>
-            )}
+            {(!evidence?.appointment || gpStatus === "general") &&
+              (saturday || sunday || (c.openWeekends && !evidence?.hours)) && (
+                <span>
+                  <Clock />
+                  {saturday && sunday
+                    ? t("Sat & Sun", "周六、周日营业")
+                    : saturday
+                      ? t("Open Saturday", "周六营业")
+                      : sunday
+                        ? t("Open Sunday", "周日营业")
+                        : t("Weekend hours listed", "周末营业")}
+                </span>
+              )}
             {c.acceptingNewPatients === true && (
               <span>
                 <UserPlus />
@@ -129,8 +135,7 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
           </div>
           {gpStatus ? (
             <div className="card-policy">
-              <span>{note}</span>
-              {approved?.newPatients === "no" && <strong>{t("Existing patients only", "仅接收现有患者")}</strong>}
+              <GPVisitRules evidence={evidence} locale={locale} />
               {!approved && source && (
                 <small>
                   {source}
@@ -148,7 +153,7 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
           )}
         </div>
         <div className="actions">
-          {c.bookingUrl ? (
+          {c.bookingUrl && !callFirst ? (
             <a data-action="book" href={c.bookingUrl} className="primary" target="_blank" rel="noreferrer">
               <CalendarCheck />
               {c.bookingProvider
@@ -158,7 +163,7 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
           ) : c.phone ? (
             <a className="primary" data-action="call" href={tel}>
               <Phone />
-              {t("Call ", "致电 ")}
+              {callFirst ? t("Call to check ", "致电确认 ") : t("Call ", "致电 ")}
               {c.phone}
             </a>
           ) : c.website ? (
@@ -172,7 +177,13 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
             </Link>
           )}
           <div>
-            {c.bookingUrl && c.phone && (
+            {callFirst && c.bookingUrl && (
+              <a data-action="book" href={c.bookingUrl} target="_blank" rel="noreferrer">
+                <CalendarCheck />
+                {t("Book", "预约")}
+              </a>
+            )}
+            {!callFirst && c.bookingUrl && c.phone && (
               <a data-action="call" href={tel} title={c.phone}>
                 <Phone />
                 {t("Call", "电话")}
@@ -186,7 +197,7 @@ export function ClinicCard({ clinic, locale = "en" }: { clinic: ClinicWithDistan
             )}
             <Link data-action="fees" href={href + "#fees"}>
               <ReceiptText />
-              {t("Fees", "费用说明")}
+              {gpStatus ? t("Conditions", "适用条件") : t("Fees", "费用说明")}
             </Link>
             <a data-action="directions" href={map} target="_blank" rel="noreferrer">
               <Navigation />

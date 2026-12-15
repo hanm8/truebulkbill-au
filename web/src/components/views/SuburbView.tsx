@@ -89,8 +89,15 @@ export function SuburbView({
         <div className="local-types" aria-label={isZh ? "按服务类型查找" : "Filter by type of care"}>
           {Object.values(CATEGORY_META).map(cat => {
             const count = exact.filter(c => c.category === cat.key).length;
+            if (cat.key === "gp") {
+              return (
+                <Link key={cat.slug} href={withLocale(locale, "/" + sub.stateSlug + "/" + sub.suburbSlug + "/" + cat.slug)}>
+                  {isZh ? "查找最近的 GP →" : "Find nearest GPs →"}
+                </Link>
+              );
+            }
             if (!count) return null;
-            const short = cat.key === "gp" ? "GP" : cat.key === "mri-imaging" ? "MRI" :
+            const short = cat.key === "mri-imaging" ? "MRI" :
               cat.key === "pet-imaging" ? "PET" : cat.key === "urgent-care" ?
                 (isZh ? "紧急护理" : "Urgent care") :
                 (isZh ? CATEGORY_ZH[cat.slug]?.shortLabel || cat.shortLabel : cat.shortLabel);

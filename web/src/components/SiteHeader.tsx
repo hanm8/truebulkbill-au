@@ -79,14 +79,14 @@ export function SiteHeader() {
             </div>
           </details>
           <Link
-            href={withLocale(locale, "/tools/gap-fee-calculator")}
-            aria-current={route.startsWith("/tools/") ? "page" : undefined}
+            href={withLocale(locale, "/guides/who-is-eligible-for-bulk-billing")}
+            aria-current={route.endsWith("/who-is-eligible-for-bulk-billing") ? "page" : undefined}
           >
-            {zh ? "费用计算器" : "Gap calculator"}
+            {zh ? "免自付条件" : "Eligibility"}
           </Link>
           <Link
             href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}
-            aria-current={route.startsWith("/guides/") ? "page" : undefined}
+            aria-current={route.endsWith("/what-is-bulk-billing-australia") ? "page" : undefined}
           >
             {zh ? "报销攻略" : "Guide"}
           </Link>

@@ -1,7 +1,26 @@
 import { useId } from "react";
-import { BadgeCheck, CalendarCheck, CalendarDays, Check, ChevronDown, Languages, Users, X } from "lucide-react";
+import {
+  BadgeCheck,
+  CalendarCheck,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Languages,
+  Users,
+  X,
+  IdCard,
+  CalendarClock,
+  UserRound,
+} from "lucide-react";
 import type { Locale } from "@/lib/i18n";
-import type { BillingCounts, BillingOption, EvidenceOption, VisitOption } from "@/lib/gp-fees";
+import type {
+  BillingCounts,
+  BillingOption,
+  EvidenceOption,
+  AgeOption,
+  CardOption,
+  DayOption,
+} from "@/lib/gp-fees";
 import { STATE_META } from "@/lib/states";
 
 export const careTypes = [
@@ -21,13 +40,23 @@ export const features = [
   ["chineseOnly", "Mandarin or Cantonese", "普通话或粤语", Languages],
 ] as const;
 
-const visitors = [
-  ["", "Any patient", "不限人群"],
-  ["child", "Child under 16", "未满 16 岁"],
-  ["age16", "Child aged 16", "16 岁"],
-  ["pension", "Pensioner card", "养老金优惠卡"],
-  ["healthCare", "Health Care Card", "Health Care Card"],
-  ["dva", "DVA Gold Card", "DVA 金卡"],
+const ageChoices = [
+  ["", "Any age", "不限年龄", "Age", "年龄"],
+  ["adult", "17 or older", "17 岁及以上", "17+", "17 岁+"],
+  ["child", "Under 16", "未满 16 岁", "Under 16", "未满16岁"],
+  ["age16", "16 years old", "刚满 16 至未满 17 岁", "Age 16", "16 岁"],
+] as const;
+const cardChoices = [
+  ["", "Any card", "不限卡种", "Card", "卡种"],
+  ["medicare", "Medicare only", "仅持 Medicare 卡", "Medicare", "Medicare"],
+  ["pension", "Pensioner Concession Card", "养老金优惠卡", "Pension", "养老金卡"],
+  ["healthCare", "Health Care Card", "Health Care Card 医疗优惠卡", "Health Care", "医疗优惠卡"],
+  ["dva", "DVA Gold Card", "DVA 金卡", "DVA Gold", "DVA 金卡"],
+] as const;
+const dayChoices = [
+  ["", "Any day", "不限日期", "When", "时间"],
+  ["sat", "Saturday", "周六", "Saturday", "周六"],
+  ["sun", "Sunday", "周日", "Sunday", "周日"],
 ] as const;
 const sources = [
   ["", "All sources", "全部来源"],
@@ -38,10 +67,10 @@ const sources = [
 ] as const;
 const fees = [
   ["all", "All GPs", "全部 GP"],
-  ["general", "Bulk billing", "全额结算"],
-  ["conditional", "Conditional", "有条件"],
+  ["general", "Bulk billing", "可免自付"],
+  ["conditional", "Conditions", "有条件"],
   ["review", "Check first", "待确认"],
-  ["private", "Private", "私人收费"],
+  ["private", "Fee", "需付费"],
 ] as const;
 
 export type Filters = {
@@ -49,7 +78,9 @@ export type Filters = {
   state: string;
   radius: string;
   billing: BillingOption | "";
-  visitor: VisitOption | "";
+  age: AgeOption | "";
+  card: CardOption | "";
+  day: DayOption | "";
   evidence: EvidenceOption | "";
   newPatientsOnly: boolean;
   chineseOnly: boolean;
@@ -61,7 +92,9 @@ export const defaults: Filters = {
   state: "",
   radius: "25",
   billing: "",
-  visitor: "",
+  age: "",
+  card: "",
+  day: "",
   evidence: "",
   newPatientsOnly: false,
   chineseOnly: false,
@@ -72,11 +105,18 @@ export const defaults: Filters = {
 export function updateFilters(old: Filters, next: Partial<Filters>): Filters {
   const value = { ...old, ...next };
   if (value.category !== "gp") {
-    value.visitor = "";
+    value.age = "";
+    value.card = "";
+    value.day = "";
     value.evidence = "";
     value.billing = "";
     value.newPatientsOnly = false;
   }
+  if (next.day) value.weekendOnly = false;
+  if (next.weekendOnly) value.day = "";
+  // A prior billing category must not silently rule out the next person or day.
+  if ("age" in next || "card" in next || "day" in next) value.billing = "";
+  if (value.category === "gp" && old.category !== "gp") value.weekendOnly = false;
   return value;
 }
 
@@ -87,7 +127,8 @@ export function finderParams(filters: Filters, query: string, coords: { lat: num
   if (filters.category !== "all") params.set("category", filters.category);
   if (filters.state) params.set("state", filters.state);
   for (const [key] of features) if (filters[key]) params.set(key, "true");
-  for (const key of ["visitor", "billing", "evidence"] as const) if (filters[key]) params.set(key, filters[key]);
+  for (const key of ["age", "card", "day", "billing", "evidence"] as const)
+    if (filters[key]) params.set(key, filters[key]);
   if (coords) {
     params.set("lat", String(coords.lat));
     params.set("lng", String(coords.lng));
@@ -100,7 +141,9 @@ export function finderParams(filters: Filters, query: string, coords: { lat: num
 type Props = { locale: Locale; filters: Filters; change: (next: Partial<Filters>) => void };
 export function BillingBar({ locale, filters, change, counts }: { counts?: BillingCounts } & Props) {
   const zh = locale === "zh";
-  const included = fees.filter(([k]) => k !== "private" || counts?.private || filters.billing === "private");
+  const included = fees.filter(
+    ([k]) => (k !== "private" && k !== "conditional") || counts?.[k] || filters.billing === k,
+  );
   return (
     <div className="fee-tabs" role="group" aria-label={zh ? "收费方式" : "Billing type"}>
       {included.map(([k, en, cn]) => {
@@ -123,18 +166,35 @@ export function BillingBar({ locale, filters, change, counts }: { counts?: Billi
 
 export function VisitPicker({ locale, filters, change }: Props) {
   const zh = locale === "zh";
+  const pickers = [
+    ["age", UserRound, "Patient age", "就诊人年龄", ageChoices],
+    ["card", IdCard, "Medicare or concession card", "持卡类型", cardChoices],
+    ["day", CalendarClock, "Appointment day", "就诊时间", dayChoices],
+  ] as const;
   return (
-    <label className="filter-picker visit-picker">
-      <span className="visually-hidden">{zh ? "就诊人资格" : "Who is visiting?"}</span>
-      <select value={filters.visitor} onChange={(e) => change({ visitor: e.target.value as Filters["visitor"] })}>
-        {visitors.map(([key, en, cn]) => (
-          <option value={key} key={key}>
-            {zh ? cn : en}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden size={16} />
-    </label>
+    <div className="visit-options" role="group" aria-label={zh ? "免自付条件" : "Your GP visit"}>
+      {pickers.map(([key, Icon, en, cn, choices]) => {
+        const current = choices.find(([value]) => value === filters[key]) ?? choices[0];
+        return (
+          <label key={key} className={filters[key] ? "chosen" : undefined}>
+            <Icon size={16} aria-hidden />
+            <span aria-hidden>{current[zh ? 4 : 3]}</span>
+            <ChevronDown size={13} aria-hidden />
+            <select
+              aria-label={zh ? cn : en}
+              value={filters[key]}
+              onChange={(e) => change({ [key]: e.target.value })}
+            >
+              {choices.map(([value, english, chinese]) => (
+                <option key={value} value={value}>
+                  {zh ? chinese : english}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 
@@ -176,17 +236,18 @@ export function RefinePanel({ locale, filters, change }: Props) {
       <fieldset>
         <legend>{zh ? "预约与服务" : "Appointments"}</legend>
         {features
-          .filter(([key]) => key !== "newPatientsOnly" || gp)
+          .filter(([key]) => (key !== "newPatientsOnly" || gp) && (key !== "weekendOnly" || !gp))
           .map(([key, en, cn, Icon]) => (
             <label className="refine-check" key={key}>
               <Icon size={17} aria-hidden />
               {zh ? cn : en}
-              <input type="checkbox" checked={filters[key]} onChange={(e) => change({ [key]: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={filters[key]}
+                onChange={(e) => change({ [key]: e.target.checked })}
+              />
             </label>
           ))}
-        {filters.weekendOnly && gp && (
-          <small>{zh ? "营业时间和周末收费需分别确认。" : "Weekend fees can differ. Check before booking."}</small>
-        )}
       </fieldset>
       {gp && (
         <fieldset>
@@ -236,6 +297,15 @@ export function activeRefinements(filters: Filters, locale: Locale) {
   }
   for (const [key, en, cn] of features)
     if (filters[key]) chips.push({ key, text: zh ? cn : en, clear: { [key]: false } });
+  if (filters.radius !== defaults.radius) {
+    const text =
+      filters.radius === "local" ? (zh ? "仅本区" : "Local only") : filters.radius + (zh ? " 公里" : " km");
+    chips.push({ key: "radius", text, clear: { radius: defaults.radius } });
+  }
+  if (filters.billing) {
+    const choice = fees.find(([key]) => key === filters.billing)!;
+    chips.push({ key: "billing", text: choice[zh ? 2 : 1], clear: { billing: "" } });
+  }
   if (filters.evidence) {
     const choice = sources.find(([key]) => key === filters.evidence)!;
     chips.push({ key: "evidence", text: choice[zh ? 2 : 1], clear: { evidence: "" } });

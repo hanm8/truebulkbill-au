@@ -5,10 +5,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from review import public_url, write_report
+from review import public_url, reviewed_policy, write_report
 
 
 class ReviewPageTest(unittest.TestCase):
+    def test_checked_rules_are_bilingual_and_price_free(self):
+        line = {"kind": "age", "en": "Under 16.", "zh": "未满 16 岁。"}
+        self.assertEqual(reviewed_policy({"lines": [line]})["zh"], line["zh"])
+        for bad in ({"en": ""}, {"zh": "收费 28 澳元"}, {"kind": "secret"},
+                    {"en": "Fee $35"}, {"private": "sensitive"}, {"en": "USD 60 dollars"}):
+            with self.assertRaises(ValueError):
+                reviewed_policy({"lines": [{**line, **bad}]})
+
     def test_only_https_evidence(self):
         self.assertIsNone(public_url("javascript:alert(1)"))
         self.assertIsNone(public_url("https://user:secret@example.org/path"))
@@ -22,6 +30,9 @@ class ReviewPageTest(unittest.TestCase):
             "key": "test",
             "name": "Example </script><em>",
             "comparison": "review",
+            "standardFeeCandidate": 88.75,
+            "standardFeeSource": "https://example.org/historical-price",
+            "reviewNoteZh": "收费 50 元",
             "fetch": "read",
         }
         item.update({"errors": ["internal trace"], "website": "javascript:alert(1)"})
@@ -37,6 +48,9 @@ class ReviewPageTest(unittest.TestCase):
             )
         self.assertNotIn("</script><em>", html)
         self.assertNotIn("private comment", html)
+        self.assertNotIn("88.75", html)
+        self.assertNotIn("historical-price", html)
+        self.assertNotIn("收费 50 元", html)
         self.assertNotIn("internal trace", html)
         self.assertNotIn("javascript:", html)
         self.assertNotIn("__AUDIT_JSON__", html)

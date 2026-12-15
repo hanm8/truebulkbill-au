@@ -22,6 +22,8 @@ import {
 } from "@/lib/i18n";
 import { ClinicMap } from "@/components/ClinicMap";
 import { ClinicCard } from "@/components/ClinicCard";
+import { billingGroup } from "@/lib/gp-fees";
+import { GPVisitRules } from "@/components/GPVisitRules";
 import { ClinicConfirmation } from "@/components/ClinicConfirmation";
 
 export function ClinicDetailView({ slug, locale }: { slug: string; locale: Locale }) {
@@ -32,10 +34,12 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
   const stateMeta = STATE_META[clinic.state.toLowerCase()];
   const stateDisplay = stateMeta ? localizeStateName(stateMeta.code, stateMeta.name, locale) : clinic.state;
 
-  const nearby = ALL_CLINICS.filter((c) => c.id !== clinic.id && c.state === clinic.state)
+  const gp = clinic.category === "gp";
+  const callFirst = gp && billingGroup(clinic.gpEvidence) === "review" && !!clinic.phone;
+  const nearby = ALL_CLINICS.filter((c) => c.id !== clinic.id && (gp ? c.category === "gp" : c.state === clinic.state))
     .map((c) => ({
       ...c,
-      distanceKm: Math.round(haversineKm(clinic.lat, clinic.lng, c.lat, c.lng) * 10) / 10,
+      distanceKm: haversineKm(clinic.lat, clinic.lng, c.lat, c.lng),
     }))
     .filter((c) => c.distanceKm <= 10)
     .sort((a, b) => a.distanceKm - b.distanceKm)
@@ -116,7 +120,9 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
               data-action="book" href={clinic.bookingUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+              className={callFirst
+                ? "inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
+                : "inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"}
             >
               <CalendarCheck className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -130,13 +136,13 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             <a
               data-action="call" href={`tel:${clinic.phone.replace(/[^+\d]/g, "")}`}
               className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
-                clinic.bookingUrl
+                clinic.bookingUrl && !callFirst
                   ? "border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                  : "bg-emerald-700 text-white hover:bg-emerald-800"
+                  : "bg-emerald-700 text-white hover:bg-emerald-800 order-first"
               }`}
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
-              <span>{isZh ? `拨打电话 ${clinic.phone}` : `Call ${clinic.phone}`}</span>
+              <span>{callFirst ? (isZh ? "致电确认 " : "Call to check ") : (isZh ? "拨打电话 " : "Call ")}{clinic.phone}</span>
             </a>
           )}
           {clinic.website && (
@@ -163,12 +169,14 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
 
         <div id="fees" className="mt-4 scroll-mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           <h2 className="font-semibold text-slate-900">
-            {clinic.category==="gp" ? isZh ? clinic.name+" 能全额结算吗？" : "Does "+clinic.name+" bulk bill?" : isZh ? "费用政策与信息来源" : "Billing and sources"}
+            {clinic.category==="gp" ? isZh ? clinic.name+" 看 GP 能免自付吗？" : "Does "+clinic.name+" bulk bill?" : isZh ? "费用政策与信息来源" : "Billing and sources"}
           </h2>
-          <p className="mt-1">{localizeBillingNote(clinic, locale)}</p>
+          {clinic.category === "gp"
+            ? <GPVisitRules evidence={clinic.gpEvidence} locale={locale} />
+            : <p className="mt-1">{localizeBillingNote(clinic, locale)}</p>}
           <p className="mt-2 font-medium text-emerald-900">
-            {isZh ? "预约时可问诊所：“我的这次就诊能全额报销吗？我需要自付多少钱？”"
-              : "Ask when booking, “Will you bulk bill my visit, and what would I pay out of pocket?”"}
+            {isZh ? "预约时可问诊所：“这位医生在这个时段看诊能免自付吗？需要带什么证件？”"
+              : "Ask when booking, “Will this doctor bulk bill my visit at that time? Which card should I bring?”"}
           </p>
           {clinic.gpEvidence?.feeUrl && (
             <p className="mt-2 text-sm">
@@ -178,6 +186,11 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
               {" · "}{isZh ? "网页核对 " : "Page checked "}{clinic.gpEvidence.checkedAt}
               {!clinic.gpEvidence.government && (isZh ? " · 本次政府专门名录未匹配到该诊所" : " · No match in this government finder snapshot")}
             </p>
+          )}
+          {clinic.gpEvidence?.hours && clinic.gpEvidence.hours.hoursSource !== clinic.gpEvidence.feeUrl && (
+            <a href={clinic.gpEvidence.hours.hoursSource} data-action="website" target="_blank" rel="noreferrer" className="font-semibold text-emerald-800 underline">
+              {isZh ? "诊所营业时间" : "Clinic opening hours"}
+            </a>
           )}
           {(clinic.openWeekends || (clinic.languages && clinic.languages.length > 0)) && (
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
@@ -232,7 +245,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
         <section>
           <div className="flex items-center justify-between gap-2">
             <h2 className="section-title font-bold text-slate-900">
-              {isZh
+              {gp ? (isZh ? "附近其他家庭医生" : "Other GPs nearby") : isZh
                 ? `${clinic.suburb} 周边其他诊所`
                 : `Other clinics near ${clinic.suburb}`}
             </h2>

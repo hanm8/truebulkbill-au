@@ -86,7 +86,7 @@ export default function PracticeForm() {
           return;
         }
         setPractice(data);
-        setPolicy(data.policy);
+        setPolicy({ ...data.policy, standardFee: null });
         setStatus("ready");
       })
       .catch(() => {
@@ -127,26 +127,13 @@ export default function PracticeForm() {
     if (!policy || !attested || !token.current || submitting.current) return;
     const problems: string[] = [];
     for (const input of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="number"]')) {
-      if (input.validity.badInput)
-        problems.push(
-          input.name === "childUnder"
-            ? "Enter a whole child age limit from 1 to 19."
-            : "Enter a valid standard consultation fee.",
-        );
+      if (input.validity.badInput) problems.push("Enter a whole child age limit from 1 to 19.");
     }
     if (
       policy.childUnder !== null &&
       (!Number.isInteger(policy.childUnder) || policy.childUnder < 1 || policy.childUnder > 19)
     )
       problems.push("Enter a child age limit from 1 to 19, or leave it blank.");
-    if (
-      policy.standardFee !== null &&
-      (!Number.isFinite(policy.standardFee) ||
-        policy.standardFee < 0 ||
-        policy.standardFee > 5000 ||
-        Number(policy.standardFee.toFixed(2)) !== policy.standardFee)
-    )
-      problems.push("Enter a fee from A$0 to A$5,000 with up to two decimal places, or leave it blank.");
     if (policy.note.length > 450 || /[<>\u0000-\u0008\u000b-\u001f]/.test(policy.note))
       problems.push("Use up to 450 characters of plain text in the private note, without angle brackets.");
     if (
@@ -186,7 +173,7 @@ export default function PracticeForm() {
         res.status === 503
           ? "The service is temporarily unavailable. Please try again."
           : res.status === 400
-            ? "Some billing details were not accepted. Check the age, fee, conditions and private note, then try again."
+            ? "Some billing details were not accepted. Check the age, conditions and private note, then try again."
             : "We couldn’t submit your update. Please try again.",
       );
     } catch {
@@ -300,19 +287,6 @@ export default function PracticeForm() {
                 <option value="no">No</option>
                 <option value="unknown">Not confirmed</option>
               </select>
-            </label>
-            <label className={styles.field}>
-              Standard consultation fee (A$)
-              <input
-                name="standardFee"
-                type="number"
-                min="0"
-                max="5000"
-                step="0.01"
-                value={policy.standardFee ?? ""}
-                onChange={(e) => update("standardFee", e.target.value === "" ? null : Number(e.target.value))}
-              />
-              <small>Total consultation fee before any Medicare rebate, not the gap. Leave blank if unknown.</small>
             </label>
             <label className={styles.field}>
               Private note

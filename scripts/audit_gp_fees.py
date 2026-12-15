@@ -16,7 +16,7 @@ from gp_fees.billing import MEL, UNKNOWN, analyse, reconcile
 from gp_fees.catalog import HERE, ROOT, WEB, catalogue, read, write_json
 from gp_fees.fetch import Fetcher, collect_all, hotdoc_link
 from gp_fees.region import download
-from gp_fees.review import write_report
+from gp_fees.review import reviewed_policy, write_report
 
 FINDER = "https://healthgovau.github.io/public-data/healthdirect/gp-bb-finder.json"
 DAYS = 45
@@ -124,7 +124,7 @@ def audit_state(government, site_signal, manual, booking):
 def public_item(c, site, manual, booking, today):
     # A signed-off edit by a directory operator is still NOT a practice confirmation.
     manual = manual if manual and fresh(manual["date"], today) else None
-    if manual and manual["url"] != c.get("feesUrl"):
+    if manual and manual["url"] != (c.get("feesUrl") or c.get("website")):
         raise ValueError("Recheck the clinic's published fee link before using the review")
     site_signal = site["billing"]
     state, manual_conflict = audit_state(c["government"], site_signal, manual, booking)
@@ -154,6 +154,9 @@ def public_item(c, site, manual, booking, today):
         url, checked, state = None, None, "review"
     if not c["slug"] and (not url or not checked):
         return None
+    # A generic mixed-billing signal does not say who actually qualifies.
+    if state == "conditional" and not manual:
+        state = "review"
     prefill = {}
     if manual:
         prefill = {
@@ -192,7 +195,17 @@ def public_item(c, site, manual, booking, today):
     if manual and c.get("bookingUrl") and c["curated"] and hotdoc_link(c["bookingUrl"], c["postcode"]):
         entry["bookingUrl"] = c["bookingUrl"]
     if manual and (not manual_conflict or manual.get("discrepancy")):
-        entry["policy"] = {"en": manual["note"], "zh": manual["zh"]}
+        entry["policy"] = reviewed_policy(manual)
+        if manual.get("hoursSource"):
+            source = urlsplit(manual["hoursSource"])
+            days = {key: manual[key] for key in ("sat", "sun") if key in manual}
+            if source.scheme != "https" or source.username or not source.hostname or not days:
+                raise ValueError("Missing opening-hours source or day")
+            if any(rule not in {"open", "closed", "listed", "paid"} for rule in days.values()):
+                raise ValueError("Invalid appointment-day rule")
+            if "listed" in days.values() and manual["billing"] != "all":
+                raise ValueError("Opening hours are not a bulk billing rule")
+            entry["hours"] = {**days, "hoursSource": manual["hoursSource"]}
     if url:
         entry["feeUrl"], entry["checkedAt"] = url, checked
     return {k: v for k, v in entry.items() if v is not None}
@@ -200,6 +213,9 @@ def public_item(c, site, manual, booking, today):
 
 def export(rows, results, cache, day, today, hotdoc, publish):
     reviewed = json.loads(read(HERE / "reviewed.json"))
+    for policy in reviewed.values():
+        checked_policy = reviewed_policy(policy)
+        policy["note"], policy["zh"] = checked_policy["en"], checked_policy["zh"]
     links = {c["key"]: u for c in rows if c["name"] and (u := eligible_booking(c, results[c["key"]]))}
     index = {r["key"]: r for r in rows}
     for link, n in Counter(links.values()).items():

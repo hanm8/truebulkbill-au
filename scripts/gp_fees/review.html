@@ -51,6 +51,9 @@ h3{font-size:1.055rem;line-height:1.32;margin-bottom:5px;letter-spacing:-.01em;c
 .row p{font-size:.88rem;color:#455f56;margin-top:.3rem;line-height:1.54}
 .row .place{font-weight:650;color:var(--brand);font-size:.93rem}
 .row .note{color:#28493e}
+.row .rule{display:flex;gap:.45rem;align-items:flex-start}
+.rule svg{width:16px;height:16px;flex:none;margin-top:.15em;stroke:#21634e;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.row .rule.paid,.rule.paid svg{color:#8c461b;stroke:#8c461b}
 .row .muted{color:#536d64;font-size:.825rem}
 .badge{font-size:.8rem;font-weight:600;line-height:1.5;display:inline-flex;align-items:center;gap:.4rem;color:#4d625b;background:#eef2f0;border-radius:6px;padding:.17rem .46rem;margin:0 5px 3px 0}
 .general,.extra{color:#09563f;background:#e2f5e8}
@@ -124,7 +127,7 @@ nav button{padding:0 .6rem}
       <label><small>采集与核查</small><select id="work">
         <option value="">全部进度</option><option value="missing">缺少官网</option><option value="failed">官网未能读取</option>
         <option value="read">已读取官网</option><option value="recheck">收费待复核</option><option value="duplicate">疑似重复</option>
-        <option value="amount">有金额线索</option><option value="stale">收费资料过期</option></select></label>
+        <option value="stale">收费资料过期</option></select></label>
       <button class="reset" id="reset" type="button">全部重置</button>
     </div>
     <div class="active"></div>
@@ -141,7 +144,7 @@ nav button{padding:0 .6rem}
   <footer><span id="showing"></span><nav aria-label="翻页"><button id="prev">上一页</button><span id="pages"></span><button id="next">下一页</button></nav></footer>
   <details><summary>数据来源与核查口径</summary><p id="about"></p>
   <p>“已收录”指当前版本的网站数据，未上线的预览也计入。新增指政府 GP 全额结算名录以外补入的诊所。“诊所确认”要求诊所提交、通过审核且在有效期内。诊所官网、政府收录和人工核对均不能代替诊所确认。</p>
-  <p>有 HotDoc 链接不代表已核实收费。自动识别金额只供内部核查，不能作为患者报价。未匹配到诊所不代表当地没有 GP。完整名单请参阅 <a href="https://www.health.gov.au/bulk-billing" target="_blank" rel="noreferrer">澳洲卫生部 GP 名录</a>。候选位置来自 Geoscience Australia National HealthDirect Health Facilities 和 ABS 大墨尔本范围资料。</p></details>
+  <p>有 HotDoc 链接不代表已核实收费。仅列出有依据的免自付条件和例外。未匹配到诊所不代表当地没有 GP。完整名单请参阅 <a href="https://www.health.gov.au/bulk-billing" target="_blank" rel="noreferrer">澳洲卫生部 GP 名录</a>。候选位置来自 Geoscience Australia National HealthDirect Health Facilities 和 ABS 大墨尔本范围资料。</p></details>
 </main>
 <script type="application/json" id="audit">__AUDIT_JSON__</script>
 <script>
@@ -185,14 +188,33 @@ function policy(r) {
     private:"核对诊所收费与 Medicare 报销额。"
   })[r.status] || "请核对费用。";
 }
+const ruleIcons={
+  age:"M8 3a4 4 0 1 0 .01 0M2 21v-2a6 5 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M18 14q4 1 4 6",
+  time:"M12 2a10 10 0 1 0 .01 0M12 7v5l3 2",
+  card:"M2 5h20v14H2zM6 9h4v3H6zm7 0h5m-5 4h5M6 16h4",
+  doctor:"M5 3H3v6a5 5 0 0 0 10 0V3h-2M8 14v2a5.5 5.5 0 0 0 11 0v-3m0-5a2.5 2.5 0 1 0 .01 0",
+  phone:"M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 3-4 2Q5 18 3 6q0-3 2-3",
+  paid:"M12 3 2 21h20ZM12 9v5m0 3v.3",
+  check:"M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1"
+};
+function ruleRow(item) {
+  const line=make("p",null,"note rule"+(item.kind==="paid"?" paid":""));
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",ruleIcons[item.kind] || ruleIcons.check);
+  svg.append(path);line.append(svg,make("span",item.zh));
+  return line;
+}
 function renderRow(r) {
   const row=make("article",null,"row");
   const info=make("div"),fees=make("div"),checks=make("div"),links=make("div",null,"sources");
   info.append(make("h3",r.name),make("p",r.area+" "+r.pc,"place"),make("p",r.address,"muted"));
-  fees.append(make("span",statusNames[r.status] || "待确认","badge "+r.billing),make("p",policy(r),"note"));
+  fees.append(make("span",statusNames[r.status] || "待确认","badge "+r.billing));
+  if (!r.approved && !r.outdated && r.rules?.length) fees.append(...r.rules.map(ruleRow));
+  else fees.append(make("p",policy(r),"note"));
   if (r.approved)fees.append(make("p","诊所确认 · "+r.confirmation.confirmedAt.slice(0,10),"muted"));
   else if(r.checked)fees.append(make("p","收费页核对 · "+r.checked,"muted"));
-  if(r.price!=null)fees.append(make("p","自动提取 $"+r.price+" · 未核价","muted"));
   checks.append(make("span",r.extra?"补充收录":r.visible?"已收录":"候选","badge"+(r.extra?" extra":"")));
   if(r.approved)checks.append(make("span","诊所确认","badge official"));
   if(r.manual)checks.append(make("span","人工核对","badge"));
@@ -204,7 +226,6 @@ function renderRow(r) {
   link(links,r.fee,"收费来源");
   if(r.web!==r.fee)link(links,r.web,"官网");
   link(links,r.booking,"HotDoc");
-  if(r.priceSource!==r.fee&&r.priceSource!==r.web)link(links,r.priceSource,"金额来源");
   if(!links.children.length)links.append(make("span","暂无可核对链接","muted"));
   row.append(info,fees,checks,links);
   return row;
@@ -285,8 +306,8 @@ $("about").textContent="本次共有 "+fmt(all.length)+" 条记录。自动读�
 $("export").onclick=()=>{
   if(!results.length)return;
   const yes=x=>x?"是":"否";
-  const lines=[["名录日期","诊所","城区","邮编","地址","已收录","补充收录","收费分类","政策摘要","政府名录","人工核对","诊所确认","核对日期","官网","收费来源","HotDoc","HotDoc 收费信号","采集状态","疑似重复","未核实金额","金额来源"],
-    ...results.map(r=>[date,r.name,r.area,r.pc,r.address,yes(r.visible),yes(r.extra),statusNames[r.status],policy(r),yes(r.gov),yes(r.manual),yes(r.approved),r.approved?r.confirmation.confirmedAt:r.checked,r.web,r.fee,r.booking,r.bookingPolicy,r.fetch,yes(r.duplicate),r.price,r.priceSource])];
+  const lines=[["名录日期","诊所","城区","邮编","地址","已收录","补充收录","收费分类","政策摘要","政府名录","人工核对","诊所确认","核对日期","官网","收费来源","HotDoc","HotDoc 收费信号","采集状态","疑似重复"],
+    ...results.map(r=>[date,r.name,r.area,r.pc,r.address,yes(r.visible),yes(r.extra),statusNames[r.status],policy(r),yes(r.gov),yes(r.manual),yes(r.approved),r.approved?r.confirmation.confirmedAt:r.checked,r.web,r.fee,r.booking,r.bookingPolicy,r.fetch,yes(r.duplicate)])];
   const csv=lines.map(row=>row.map(quoteCsv).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8;"}));
   const a=make("a");a.href=url;a.download="melbourne-gp-"+date+"-"+results.length+".csv";

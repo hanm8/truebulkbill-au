@@ -4,10 +4,23 @@
     "url": "https://glenhuntlymedical.com.au/fees/",
     "billing": "all",
     "effective": "2026-11-17",
-    "note": "The fees page covers eligible Medicare consultations from 17 Nov 2026. The homepage still says mixed billing. Ask about procedures and vaccines.",
-    "zh": "收费页写明 2026 年 11 月 17 日起，符合条件的 Medicare 持卡人可全额结算，首页仍写混合收费。检查、处置和疫苗可能另收费。",
     "name": "Glen Huntly Medical",
-    "discrepancy": true
+    "discrepancy": true,
+    "sat": "open",
+    "sun": "closed",
+    "hoursSource": "https://glenhuntlymedical.com.au/fees/",
+    "lines": [
+      {
+        "kind": "check",
+        "en": "The fees page lists Medicare bulk billing. The homepage still says mixed billing.",
+        "zh": "收费页写明持 Medicare 卡的普通问诊可免自付，首页仍写混合收费。"
+      },
+      {
+        "kind": "phone",
+        "en": "Call to check your doctor and time before booking.",
+        "zh": "请先致电核对医生和时段。"
+      }
+    ]
   },
   "3ee314ceaca5e3894c03": {
     "date": "2026-12-15",
@@ -16,9 +29,27 @@
     "childUnder": 16,
     "pension": true,
     "healthCare": true,
-    "note": "Under 16s and certain card holders, including DVA Gold. Check the appointment type and time.",
-    "zh": "未满 16 岁儿童、养老金卡、Health Care Card 或 DVA 金卡持有人可能适用。请确认时段和服务。",
-    "dvaGold": true
+    "dvaGold": true,
+    "sat": "open",
+    "sun": "closed",
+    "hoursSource": "https://yourhealthplace.com.au/glen-huntly/",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16 or holding a pension, Health Care or DVA Gold Card.",
+        "zh": "未满 16 岁，或持养老金卡、Health Care Card、DVA 金卡其中一种。"
+      },
+      {
+        "kind": "card",
+        "en": "Bring your relevant card to the appointment.",
+        "zh": "就诊时须出示相应证件。"
+      },
+      {
+        "kind": "check",
+        "en": "Check which appointments are covered.",
+        "zh": "预约前确认本次问诊是否适用。"
+      }
+    ]
   },
   "2a1e0c575e7e09a45c56": {
     "date": "2026-12-15",
@@ -26,8 +57,23 @@
     "billing": "conditional",
     "childUnder": 17,
     "pension": true,
-    "note": "Children aged 16 or younger with Medicare and eligible concession or pension card holders. Extra items may cost more.",
-    "zh": "持 Medicare 卡的 16 岁及以下儿童以及部分优惠卡或养老金卡持有人可适用。额外项目可能收费。"
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Age 16 or younger, or an eligible concession or pension card holder.",
+        "zh": "16 岁及以下，或持符合要求的优惠卡或养老金卡。"
+      },
+      {
+        "kind": "card",
+        "en": "A valid Medicare card is required.",
+        "zh": "均须持有效 Medicare 卡。"
+      },
+      {
+        "kind": "extra",
+        "en": "Other services or materials may cost extra.",
+        "zh": "其他服务和耗材可能收费。"
+      }
+    ]
   },
   "ca816fb4e48888444390": {
     "date": "2026-12-15",
@@ -39,23 +85,78 @@
     "dva": true,
     "weekdaysOnly": true,
     "selectedDoctors": true,
-    "note": "Selected doctors on weekdays for under 16s and some card holders. Weekends and after hours are privately billed.",
-    "zh": "工作日指定医生可为未满 16 岁儿童及部分持卡人全额结算。周末与非正常时段私人收费。"
+    "sat": "paid",
+    "sun": "paid",
+    "hoursSource": "https://carnegiedoctors.com.au/",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16 or holding a pension, Health Care or DVA card.",
+        "zh": "未满 16 岁，或持养老金优惠卡、Health Care Card、DVA 卡其中一种。"
+      },
+      {
+        "kind": "doctor",
+        "en": "Bring Medicare. Only selected GPs bulk bill on weekdays.",
+        "zh": "需持有效 Medicare 卡，仅限工作日指定医生。"
+      },
+      {
+        "kind": "paid",
+        "en": "Weekends, public holidays and after hours incur a fee.",
+        "zh": "周末、公众假期和非正常时段需付费。"
+      }
+    ]
   },
   "d1f348fed960d43a6b65": {
     "date": "2026-12-15",
     "url": "https://www.cmmc1036.com.au/fees/",
     "billing": "conditional",
     "childUnder": 16,
-    "note": "Under 16s with Medicare may qualify during ordinary hours. After-hours and public holiday charges apply.",
-    "zh": "持 Medicare 卡的未满 16 岁儿童在普通时段可能适用。非正常时段和公众假期收费。"
+    "dva": true,
+    "sat": "open",
+    "sun": "open",
+    "hoursSource": "https://www.cmmc1036.com.au/contact-us/",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16 with a valid Medicare card.",
+        "zh": "未满 16 岁，且持有效 Medicare 卡。"
+      },
+      {
+        "kind": "time",
+        "en": "Children’s visits are bulk billed during regular hours.",
+        "zh": "儿童普通门诊时段免自付。"
+      },
+      {
+        "kind": "paid",
+        "en": "Children pay after hours and on public holidays.",
+        "zh": "儿童在非正常时段和公众假期需付费。"
+      },
+      {
+        "kind": "card",
+        "en": "DVA patients can also qualify. Check your coverage.",
+        "zh": "DVA 患者也可适用，请确认保障范围。"
+      }
+    ]
   },
   "c2ae2e7ad8fa206afbca": {
     "date": "2026-12-15",
     "url": "https://carnegiefamilyclinic.com.au/fees/",
     "billing": "all",
-    "note": "The clinic lists bulk billing for Medicare GP consultations. Check costs for other services.",
-    "zh": "诊所说明持 Medicare 卡的 GP 普通问诊可全额结算。其他服务请确认费用。"
+    "sat": "listed",
+    "sun": "listed",
+    "hoursSource": "https://carnegiefamilyclinic.com.au/",
+    "lines": [
+      {
+        "kind": "card",
+        "en": "GP consultations are bulk billed for Medicare card holders.",
+        "zh": "持有效 Medicare 卡，普通 GP 问诊免自付。"
+      },
+      {
+        "kind": "extra",
+        "en": "Check other services separately.",
+        "zh": "其他服务需另行确认。"
+      }
+    ]
   },
   "54b06e0315213127f8ea": {
     "date": "2026-12-15",
@@ -68,8 +169,21 @@
     "date": "2026-12-15",
     "url": "https://myclinicgroup.com.au/myclinic-qv/",
     "billing": "all",
-    "note": "Standard GP consultations for eligible Medicare card holders are bulk billed. Procedures and other services may cost extra.",
-    "zh": "持有效 Medicare 卡且符合条件的普通 GP 问诊可全额结算。处置和其他服务可能另外收费。"
+    "sat": "listed",
+    "sun": "listed",
+    "hoursSource": "https://myclinicgroup.com.au/myclinic-qv/",
+    "lines": [
+      {
+        "kind": "card",
+        "en": "Standard GP visits with a valid Medicare card are bulk billed.",
+        "zh": "持有效 Medicare 卡，符合条件的普通 GP 问诊免自付。"
+      },
+      {
+        "kind": "extra",
+        "en": "Procedures and other services may cost extra.",
+        "zh": "处置和其他服务可能收费。"
+      }
+    ]
   },
   "cd2f840fb4d3c9a55507": {
     "date": "2026-12-15",
@@ -80,7 +194,187 @@
     "pension": true,
     "weekdaysOnly": true,
     "effective": "2026-07-01",
-    "note": "Bulk billing for under 16s and Pension Concession Card holders. The clinic lists a $30 gap for Health Care Card holders and students. Check your appointment.",
-    "zh": "未满 16 岁或持养老金优惠卡可全额结算。官网列出的 Health Care Card 持有人和学生自付额为 $30，请核对具体问诊。"
+    "sat": "closed",
+    "sun": "closed",
+    "hoursSource": "https://www.ltsmedical.com.au/",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16 or holding a Pension Concession Card.",
+        "zh": "未满 16 岁，或持养老金优惠卡。"
+      },
+      {
+        "kind": "time",
+        "en": "Weekdays only. Closed on weekends and public holidays.",
+        "zh": "仅限工作日。周末和公众假期休息。"
+      },
+      {
+        "kind": "paid",
+        "en": "Student status or a Health Care Card alone does not waive the fee.",
+        "zh": "仅凭学生身份或 Health Care Card 仍需付费。"
+      }
+    ]
+  },
+  "028ea4fa94327186dd1d": {
+    "date": "2026-12-16",
+    "url": "https://www.siamed.com.au/croydon",
+    "billing": "conditional",
+    "discrepancy": true,
+    "sun": "closed",
+    "lines": [
+      {
+        "kind": "check",
+        "en": "This clinic lists mixed billing but does not specify who qualifies on its location page.",
+        "zh": "诊所实行混合收费，分店页面未列明免自付人群。"
+      },
+      {
+        "kind": "phone",
+        "en": "Only some Saturdays. Call to check eligibility and opening times.",
+        "zh": "仅部分周六开门，先致电确认资格和时间。"
+      }
+    ],
+    "hoursSource": "https://www.siamed.com.au/croydon"
+  },
+  "3ac6295e6b59e1df2063": {
+    "date": "2026-12-16",
+    "url": "https://www.myhealth.net.au/clinics/blackburn-square/",
+    "billing": "conditional",
+    "discrepancy": true,
+    "sun": "paid",
+    "lines": [
+      {
+        "kind": "check",
+        "en": "The fees page and FAQ disagree on age limits, accepted cards and first visits.",
+        "zh": "收费说明与常见问题列出的年龄、卡种和初诊条件不一致。"
+      },
+      {
+        "kind": "phone",
+        "en": "Call to confirm weekday eligibility. Sunday visits attract a fee.",
+        "zh": "工作日请先电话确认。周日需付费。"
+      }
+    ],
+    "hoursSource": "https://www.myhealth.net.au/clinics/blackburn-square/"
+  },
+  "55fe42d1e778521682e5": {
+    "date": "2026-12-16",
+    "url": "https://www.siamed.com.au/footscray",
+    "billing": "conditional",
+    "discrepancy": true,
+    "sat": "open",
+    "sun": "open",
+    "lines": [
+      {
+        "kind": "time",
+        "en": "The clinic lists bulk billing on weekdays from 8 am to 6 pm.",
+        "zh": "诊所列出的免自付时段为工作日早 8 点至晚 6 点。"
+      },
+      {
+        "kind": "phone",
+        "en": "Patient groups are unspecified. Ask whether your card and GP qualify.",
+        "zh": "适用人群未列明，请致电核对卡种和医生。"
+      }
+    ],
+    "hoursSource": "https://www.siamed.com.au/footscray"
+  },
+  "6bce54315434a07a597d": {
+    "date": "2026-12-16",
+    "url": "https://www.myhealth.net.au/clinics/chadstone/",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "healthCare": true,
+    "weekdaysOnly": true,
+    "sat": "paid",
+    "sun": "paid",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16 or holding a Health Care or pensioner card.",
+        "zh": "未满 16 岁，或持 Health Care Card 或养老金优惠卡。"
+      },
+      {
+        "kind": "time",
+        "en": "Weekdays only. Check your chosen GP.",
+        "zh": "仅限工作日，请核对接诊医生。"
+      },
+      {
+        "kind": "paid",
+        "en": "Weekends and public holidays incur a fee.",
+        "zh": "周末和公众假期需付费。"
+      }
+    ],
+    "hoursSource": "https://www.myhealth.net.au/clinics/chadstone/"
+  },
+  "7cbf5ed19648ddd8ef8c": {
+    "date": "2026-12-16",
+    "url": "https://www.siamed.com.au/mulgrave",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "healthCare": true,
+    "sat": "open",
+    "sun": "closed",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16, a pensioner or Health Care Card holder, or 65+ with a concession card.",
+        "zh": "未满 16 岁、养老金领取者、Health Care Card 持有人，或年满 65 岁且持优惠卡。"
+      },
+      {
+        "kind": "paid",
+        "en": "Other patients pay for standard GP visits.",
+        "zh": "其他患者普通问诊需付费。"
+      }
+    ],
+    "hoursSource": "https://www.siamed.com.au/mulgrave"
+  },
+  "8128c795980086851bb5": {
+    "date": "2026-12-16",
+    "url": "https://www.medicalone.com.au/centres/richmond-richmond/",
+    "billing": "conditional",
+    "healthCare": true,
+    "weekdaysOnly": true,
+    "selectedDoctors": true,
+    "sat": "paid",
+    "sun": "paid",
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Children or Health Care Card holders. Some GPs only accept card holders over 65.",
+        "zh": "儿童或 Health Care Card 持有人。部分医生只接受超过 65 岁的持卡人。"
+      },
+      {
+        "kind": "doctor",
+        "en": "Selected GPs, weekdays 8 am to 5 pm. Confirm the age limit.",
+        "zh": "仅限工作日早 8 点至下午 5 点的指定医生，请核对年龄限制。"
+      },
+      {
+        "kind": "paid",
+        "en": "From 5 pm, on weekends and public holidays, fees apply.",
+        "zh": "下午 5 点起、周末和公众假期需付费。"
+      }
+    ],
+    "hoursSource": "https://www.medicalone.com.au/centres/richmond-richmond/"
+  },
+  "c601000b9df1349b4ed9": {
+    "date": "2026-12-16",
+    "url": "https://www.completecarepreston.com.au/service-fees",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "healthCare": true,
+    "dva": true,
+    "lines": [
+      {
+        "kind": "age",
+        "en": "Under 16, a pensioner, a Health Care Card holder or a DVA patient.",
+        "zh": "未满 16 岁、养老金领取者、Health Care Card 持有人或 DVA 患者。"
+      },
+      {
+        "kind": "paid",
+        "en": "Results appointments, WorkCover and TAC visits incur fees.",
+        "zh": "预约解读检查结果、工伤和 TAC 就诊需付费。"
+      }
+    ]
   }
 }

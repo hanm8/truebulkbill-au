@@ -12,7 +12,6 @@ export type GPConditions = {
 };
 export type ClinicConfirmation = GPConditions & {
   billing: "all" | "private" | "conditional";
-  standardFee: number | null;
   newPatients: "yes" | "no" | "unknown";
   confirmedAt: string;
   reviewedAt: string;
@@ -21,12 +20,21 @@ export type ClinicConfirmation = GPConditions & {
   summaryZh?: string;
 };
 export type GPSource = "consistent" | "review" | "conditional" | "clinic_only" | "government_only" | "private";
+export type RuleLine = {
+  kind: "age" | "time" | "doctor" | "card" | "paid" | "extra" | "check" | "phone";
+  en: string;
+  zh: string;
+};
+// Opening hours alone are never evidence of weekend bulk billing.
+type DayRule = "open" | "closed" | "paid" | "listed";
 export type GPEvidence = {
+  hours?: { sat?: DayRule; sun?: DayRule; hoursSource: string };
+  appointment?: { day: "sat" | "sun"; group: BillingOption };
   state: GPSource;
   government: boolean;
   checkedAt?: string;
   feeUrl?: string;
-  policy?: { en: string; zh: string };
+  policy?: { en: string; zh: string; lines?: RuleLine[] };
   confirmation?: ClinicConfirmation;
   conditions?: GPConditions;
 };
@@ -56,6 +64,12 @@ function publicConditions(rules: GPConditions): GPConditions {
 
 export const billingOptions = ["general", "conditional", "review", "private"] as const;
 export const visitorOptions = ["child", "age16", "pension", "healthCare", "dva"] as const;
+export const ageOptions = ["adult", "child", "age16"] as const;
+export const cardOptions = ["medicare", "pension", "healthCare", "dva"] as const;
+export const dayOptions = ["sat", "sun"] as const;
+export type AgeOption = (typeof ageOptions)[number];
+export type CardOption = (typeof cardOptions)[number];
+export type DayOption = (typeof dayOptions)[number];
 export const sourceOptions = ["clinic", "matched", "government", "website"] as const;
 export type BillingOption = (typeof billingOptions)[number];
 export type VisitOption = (typeof visitorOptions)[number];
@@ -63,7 +77,9 @@ export type EvidenceOption = (typeof sourceOptions)[number];
 export type BillingCounts = Record<BillingOption | "all", number>;
 
 export function billingGroup(e?: GPEvidence): BillingOption {
+  if (e?.appointment) return e.appointment.group;
   const state = e?.confirmation?.billing ?? e?.state;
+  if (state === "conditional" && !e?.confirmation && !e?.policy && !e?.conditions) return "review";
   if (state === "private" || state === "conditional" || state === "review") return state;
   if (state === "all" || state === "consistent" || state === "government_only" || state === "clinic_only")
     return "general";
@@ -76,7 +92,10 @@ export function sourceMatches(e: GPEvidence | undefined, source: EvidenceOption)
   if (source === "government") return e.government;
   if (source === "matched")
     return (
-      e.government && !!e.feeUrl && e.state === "consistent" && (!e.confirmation || e.confirmation.billing === "all")
+      e.government &&
+      !!e.feeUrl &&
+      e.state === "consistent" &&
+      (!e.confirmation || e.confirmation.billing === "all")
     );
   return !!e.feeUrl;
 }
@@ -94,22 +113,141 @@ export function visitMatches(e: GPEvidence | undefined, visit: VisitOption, week
   return rules[visit] === true;
 }
 
-const labels: Record<GPSource | "all", [string, string]> = {
-  consistent: ["Bulk billing listed", "官网与政府均列出全额结算"],
-  government_only: ["Government listed", "政府全额结算名录"],
-  clinic_only: ["Clinic lists bulk billing", "官网列出全额结算"],
-  conditional: ["Conditions apply", "有条件全额结算"],
-  review: ["Confirm fees first", "请先确认收费"],
-  private: ["Private billing", "私人收费"],
-  all: ["Bulk billing", "全额结算"],
-};
-
-export function gpLabel(evidence: GPEvidence | undefined, lang: "en" | "zh") {
-  const label = evidence?.confirmation?.billing || evidence?.state || "government_only";
-  return labels[label][lang === "zh" ? 1 : 0];
+export function matchesPatient(e: GPEvidence | undefined, age?: AgeOption, card?: CardOption) {
+  if (!age && !card) return true;
+  // A DVA benefits search must be supported by a published DVA rule.
+  if (card === "dva") return visitMatches(e, "dva");
+  if (billingGroup(e) === "general") return true;
+  // A child can qualify through age OR a concession. Medicare alone is not a concession.
+  return (
+    (!!age && age !== "adult" && visitMatches(e, age)) || (!!card && card !== "medicare" && visitMatches(e, card))
+  );
 }
 
-export function gpNote(evidence: GPEvidence | undefined, lang: "en" | "zh") {
+export function openOn(c: Clinic, day: "sat" | "sun") {
+  const known = c.gpEvidence?.hours?.[day];
+  if (known) return known !== "closed";
+  return !!(c.open7Days || (day === "sat" ? c.openSaturday : c.openSunday));
+}
+
+export function withAppointment(c: Clinic, day: "sat" | "sun"): Clinic {
+  const e = c.gpEvidence;
+  if (!e) return c;
+  const rule = e.hours?.[day];
+  const base = billingGroup(e);
+  // An update from the practice replaces all earlier billing claims, including exceptions.
+  const group: BillingOption =
+    base === "private"
+      ? "private"
+      : e.confirmation
+        ? "review"
+        : rule === "paid"
+          ? "private"
+          : rule === "listed" && base === "general"
+            ? "general"
+            : "review";
+  const gpEvidence = { ...e, appointment: { day, group } };
+  return {
+    ...c,
+    gpEvidence,
+    billingBadge: gpLabel(gpEvidence, "en"),
+    billingNote: gpNote(gpEvidence, "en"),
+    billingStatus: group === "general" ? c.billingStatus : "medicare_eligible_confirm_bulk_bill",
+  };
+}
+
+const labels: Record<GPSource | "all", [string, string]> = {
+  consistent: ["Bulk billing listed", "可免自付"],
+  government_only: ["Bulk billing listed", "可免自付"],
+  clinic_only: ["Bulk billing listed", "可免自付"],
+  conditional: ["Bulk billing with conditions", "符合条件可免自付"],
+  review: ["Check with clinic", "待确认"],
+  private: ["Fee applies", "需付费"],
+  all: ["Bulk billing", "可免自付"],
+};
+
+export function gpLabel(e: GPEvidence | undefined, lang: "en" | "zh") {
+  const zh = lang === "zh";
+  if (e?.appointment) {
+    const day = e.appointment.day === "sat" ? (zh ? "周六" : "Saturday") : zh ? "周日" : "Sunday";
+    const group = e.appointment.group;
+    if (group === "private") return zh ? day + "需付费" : day + " fee applies";
+    if (group === "review") return zh ? day + "免自付待确认" : day + " billing unconfirmed";
+    return zh ? "可免自付" : "Bulk billing listed";
+  }
+  const label = e?.confirmation?.billing || e?.state || "government_only";
+  return labels[label === "conditional" && billingGroup(e) === "review" ? "review" : label][zh ? 1 : 0];
+}
+
+// Keep the selected day ahead of general policy. A weekday concession must
+// never read as an offer for a paid or unconfirmed Saturday or Sunday.
+export function visitRules(e?: GPEvidence): RuleLine[] {
+  const group = billingGroup(e);
+  const approval = e?.confirmation;
+  const rules: RuleLine[] = [];
+  if (e?.appointment && group === "private") {
+    const exception = e.policy?.lines?.find((line) => line.kind === "paid");
+    return [exception ?? { kind: "paid", en: "A fee applies on this day.", zh: "该日问诊需付费。" }];
+  }
+  if (e?.appointment && group === "review") {
+    const saturday = e.appointment.day === "sat";
+    const limited = approval?.weekdaysOnly || (!approval && e.conditions?.weekdaysOnly);
+    rules.push(
+      limited
+        ? {
+            kind: "phone",
+            en: "The listed offer is for weekdays only. Call to check weekend fees.",
+            zh: "已公布的免自付条件仅限工作日，周末收费请致电确认。",
+          }
+        : {
+            kind: "phone",
+            en: "Call to check bulk billing for your " + (saturday ? "Saturday" : "Sunday") + " appointment.",
+            zh: "请先致电确认" + (saturday ? "周六" : "周日") + "这次问诊能否免自付。",
+          },
+    );
+    const eligibility = !approval && e.policy?.lines?.find((line) => line.kind === "age");
+    if (eligibility)
+      rules.push({ kind: "age", en: "Usual criteria. " + eligibility.en, zh: "普通门诊条件为" + eligibility.zh });
+    if (approval?.newPatients === "no")
+      rules.push({ kind: "check", en: "Existing patients only.", zh: "仅限复诊患者。" });
+    return rules;
+  }
+  if (approval) {
+    if (approval.summary)
+      rules.push({ kind: "doctor", en: approval.summary, zh: approval.summaryZh || approval.summary });
+    if (approval.newPatients === "no")
+      rules.push({ kind: "check", en: "Existing patients only.", zh: "仅限复诊患者。" });
+  } else if (e?.policy?.lines?.length) {
+    rules.push(...e.policy.lines);
+  } else if (e?.policy) {
+    rules.push({ kind: "check", en: e.policy.en, zh: e.policy.zh });
+  }
+  if (rules.length) return rules;
+  if (group === "general")
+    return [
+      {
+        kind: "card",
+        en: "Eligible Medicare GP visits. Check any extra services.",
+        zh: "持 Medicare 卡的普通 GP 问诊。额外服务另行确认。",
+      },
+    ];
+  if (group === "private")
+    return [{ kind: "paid", en: "Standard GP visits attract a fee.", zh: "普通 GP 问诊需付费。" }];
+  return [
+    {
+      kind: "phone",
+      en: "Ask whether your GP will bulk bill this visit.",
+      zh: "请致电确认这位医生能否为本次问诊免除自付。",
+    },
+  ];
+}
+
+export function gpNote(evidence: GPEvidence | undefined, lang: "en" | "zh"): string {
+  if (evidence?.appointment) {
+    return visitRules(evidence)
+      .map((rule) => rule[lang])
+      .join(lang === "zh" ? "" : " ");
+  }
   const zh = lang === "zh",
     confirmation = evidence?.confirmation;
   if (confirmation) {
@@ -128,12 +266,6 @@ export function gpNote(evidence: GPEvidence | undefined, lang: "en" | "zh") {
     return [
       lead,
       (zh && confirmation.summaryZh) || confirmation.summary,
-      confirmation.standardFee === null
-        ? ""
-        : (zh ? "普通问诊总费用（报销前）" : "Standard fee before any rebate ") +
-          "A$" +
-          confirmation.standardFee.toFixed(2) +
-          ".",
       confirmation.newPatients === "no" ? (zh ? "目前不接收新患者。" : "Existing patients only.") : "",
     ]
       .filter(Boolean)
@@ -177,7 +309,23 @@ export function activeConfirmation(confirmation: ClinicConfirmation | undefined,
     Date.parse(confirmation.reviewedAt) <= now
   ))
     return undefined;
-  return confirmation;
+  // Read older snapshots through an allowlist. Never return fees or private notes to a client.
+  if (hasPrice(confirmation.summary) || hasPrice(confirmation.summaryZh)) return undefined;
+  const { billing, newPatients, confirmedAt, reviewedAt, expiresAt, summary, summaryZh } = confirmation;
+  return {
+    ...publicConditions(confirmation),
+    billing,
+    newPatients,
+    confirmedAt,
+    reviewedAt,
+    expiresAt,
+    summary,
+    summaryZh,
+  };
+}
+
+function hasPrice(value: string | undefined) {
+  return /[$＄]|\bAUD\b|\d\s*(?:元|澳元|澳币|dollars?|cents?)/iu.test(value ?? "");
 }
 
 // Warm server instances can outlive an approval or website observation.
@@ -192,7 +340,9 @@ export function currentGP<T extends Clinic>(clinic: T, now = Date.now()): T {
   const evidence: GPEvidence = {
     ...old,
     ...(expired ? { confirmation: undefined } : {}),
-    ...(stale ? { state: "review", policy: undefined, conditions: undefined } : {}),
+    ...(stale
+      ? { state: "review", policy: undefined, conditions: undefined, hours: undefined, appointment: undefined }
+      : {}),
   };
   const unrestricted = evidence.confirmation
     ? evidence.confirmation.billing === "all"
@@ -215,7 +365,9 @@ export function applyGPFees(
   confirmations: Record<string, ClinicConfirmation>,
   now = Date.now(),
 ) {
-  const bySlug = new Map(snapshot.practices.flatMap((r) => [r.slug, ...(r.aliases || [])].map((s) => [s, r] as const)));
+  const bySlug = new Map(
+    snapshot.practices.flatMap((r) => [r.slug, ...(r.aliases || [])].map((s) => [s, r] as const)),
+  );
   function annotate(c: Clinic): Clinic {
     if (c.category !== "gp") return c;
     const row = bySlug.get(c.slug);
@@ -223,7 +375,9 @@ export function applyGPFees(
       row &&
       row.postcode === c.postcode &&
       c.state === "VIC" &&
-      (row.additional ? c.id === "practice-" + row.key : c.name.toLowerCase().trim() === row.name.toLowerCase().trim());
+      (row.additional
+        ? c.id === "practice-" + row.key
+        : c.name.toLowerCase().trim() === row.name.toLowerCase().trim());
     const info = matched ? row : undefined;
     const confirmation = info && activeConfirmation(confirmations[info.key], now);
     const fresh =
@@ -236,6 +390,7 @@ export function applyGPFees(
       checkedAt: info?.checkedAt,
       feeUrl: info?.feeUrl,
       policy: fresh ? info?.policy : undefined,
+      hours: fresh ? info?.hours : undefined,
       conditions:
         fresh && info?.state === "conditional" && info.prefill?.billing === "conditional" && info.policy
           ? { ...publicConditions(info.prefill), dvaGold: info.dvaGold }
@@ -338,6 +493,8 @@ export function applyGPFees(
       byCategory: { ...stats.byCategory, gp: stats.byCategory.gp + added },
       topSuburbs: ordered.slice(0, stats.topSuburbs.length),
       topVicSuburbs: ordered.filter((s) => s.state === "VIC").slice(0, stats.topVicSuburbs.length),
+      topNswSuburbs: ordered.filter((s) => s.state === "NSW").slice(0, stats.topNswSuburbs.length),
+      topQldSuburbs: ordered.filter((s) => s.state === "QLD").slice(0, stats.topQldSuburbs.length),
     },
   };
 }
