@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     siteName: "TrueBulkBill AU",
     title: "Bulk Billing GP Near Me Australia — Independent Directory (4,088 Clinics)",
     description:
-      "Search 3,337 Bulk Billing GPs, 137 Medicare Urgent Care Clinics, and 560 MRI/PET imaging centres across Australia. Free open data, zero lead forms.",
+      "Search 3,337 Bulk Billing GPs, 137 Medicare Urgent Care Clinics, and 560 MRI/PET imaging centres across Australia. Free independent directory, zero lead forms.",
   },
 };
 

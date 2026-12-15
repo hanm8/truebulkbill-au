@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, Calculator, Database, Sparkles, ArrowRight } from "lucide-react";
+import { MapPin, Calculator, BookOpen, Sparkles, ArrowRight } from "lucide-react";
 import { ALL_SUBURBS, DATASET_STATS, STATE_META, searchClinics } from "@/lib/clinics";
 import {
   NATIONWIDE_CHINESE_HUBS,
@@ -301,7 +301,7 @@ export function HomeView({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      {/* Free Tools & Open Data Promo */}
+      {/* Free Tools & Guide Promo */}
       <section className="grid gap-4 md:grid-cols-2">
         <Link
           href={withLocale(locale, "/tools/gap-fee-calculator")}
@@ -323,34 +323,22 @@ export function HomeView({ locale }: { locale: Locale }) {
         </Link>
 
         <Link
-          href={withLocale(locale, "/open-data")}
+          href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}
           className="group rounded-3xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-emerald-400 hover:shadow-md"
         >
-          <Database className="h-8 w-8 text-emerald-700" aria-hidden="true" />
+          <BookOpen className="h-8 w-8 text-emerald-700" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-bold text-slate-900 group-hover:text-emerald-800">
             {isZh
-              ? "免费全澳 JSON 数据集、REST API 与 AI MCP 包"
-              : "Free JSON Dataset, REST API & AI MCP Package"}
+              ? "2026 澳洲 Bulk Billing 看病与报销全攻略"
+              : "2026 Australian Bulk Billing Guide (BBPIP & Gap Fees)"}
           </h2>
           <p className="mt-1.5 text-sm text-slate-600">
-            {isZh ? (
-              <>
-                免费下载全澳 {DATASET_STATS.totalClinics.toLocaleString()} 家公开名录诊所结构化 JSON，调用免密
-                REST API，或将{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">au-bulk-billing-mcp</code>{" "}
-                直接接入 Claude / Cursor。
-              </>
-            ) : (
-              <>
-                Download all {DATASET_STATS.totalClinics.toLocaleString()} normalized Australian clinics as
-                clean JSON, query our free REST API, or plug{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">au-bulk-billing-mcp</code> into
-                Claude, Cursor, or ChatGPT.
-              </>
-            )}
+            {isZh
+              ? "一文读懂全额报销与混合收费区别、2025 年 11 月 BBPIP 新政、预约前防踩坑必问清单、免费急诊 UCC 与 MRI 转诊规则。"
+              : "Plain-English guide to bulk vs mixed billing, the Nov 2025 BBPIP incentives, questions to ask reception before booking, Urgent Care Clinics, and MRI referrals."}
           </p>
           <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
-            {isZh ? "查看开源数据与 MCP" : "Explore Open Data & MCP"}{" "}
+            {isZh ? "阅读 2026 避坑指南" : "Read the 2026 guide"}{" "}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </Link>

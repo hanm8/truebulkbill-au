@@ -77,7 +77,7 @@ export function SiteHeader() {
             href={withLocale(locale, "/open-data")}
             aria-current={route === "/open-data" ? "page" : undefined}
           >
-            {zh ? "开放数据" : "Open data"}
+            {zh ? "数据来源" : "Data sources"}
           </Link>
         </nav>
         <LanguageToggle />

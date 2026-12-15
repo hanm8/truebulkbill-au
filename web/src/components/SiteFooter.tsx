@@ -53,7 +53,7 @@ export function SiteFooter() {
 
           <div>
             <p className="text-sm font-semibold text-slate-900">
-              {isZh ? "免费工具、开源数据与热门城区" : "Free Tools, Open Data & Major Hubs"}
+              {isZh ? "实用工具、数据来源与热门城区" : "Tools, Data Sources & Major Hubs"}
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-600">
               <li>
@@ -70,8 +70,8 @@ export function SiteFooter() {
                   className="hover:text-emerald-700 hover:underline"
                 >
                   {isZh
-                    ? "全澳 JSON 数据下载、REST API 与 AI MCP 包"
-                    : "Free JSON Dataset, REST API & MCP Package"}
+                    ? "数据来源与诊所核验方式说明"
+                    : "Data Sources & Verification Methodology"}
                 </Link>
               </li>
               <li>

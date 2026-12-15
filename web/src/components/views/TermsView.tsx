@@ -24,8 +24,8 @@ export function TermsView({ locale }: { locale: Locale }) {
         </h1>
         <p className="mt-2 text-sm text-slate-600 sm:text-base">
           {isZh
-            ? "访问或使用 TrueBulkBill AU（含中英文网页、API 及 MCP 数据包），即表示您已阅读并同意以下条款。"
-            : "By accessing or using TrueBulkBill AU (including our English and Chinese web pages, REST API, and open-data/MCP tools), you agree to these terms."}
+            ? "访问或使用 TrueBulkBill AU（含中英文网页与免费查询工具），即表示您已阅读并同意以下条款。"
+            : "By accessing or using TrueBulkBill AU (including our English and Chinese directory pages and gap fee calculator), you agree to these terms."}
         </p>
       </header>
 
@@ -126,7 +126,7 @@ export function TermsView({ locale }: { locale: Locale }) {
           </h2>
           <p>
             {isZh
-              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。如果您是诊所负责人或患者，发现页面信息有误，欢迎通过诊所页的费用核验功能反馈，或在开源数据页查看数据来源以在上游 Healthdirect/NHSD 同步更正。"
+              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。如果您是诊所负责人或患者，发现页面信息有误，欢迎通过诊所页的费用核验功能反馈，或在数据来源页查看数据来源以在上游 Healthdirect/NHSD 同步更正。"
               : "Links to clinic websites, HotDoc, HealthEngine, AutoMed, and Google Maps lead to independent third-party sites whose content and privacy practices we do not control. Clinics wishing to update their primary listing should also update their official Healthdirect / NHSD profile so upstream public records stay accurate."}
           </p>
         </section>

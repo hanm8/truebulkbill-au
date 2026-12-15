@@ -247,9 +247,6 @@ def merge_into_datasets(enrichment: dict):
     if WEB_DATA_DIR.exists():
         (WEB_DATA_DIR / "clinics.json").write_text(clinics_str)
         (WEB_DATA_DIR / "stats.json").write_text(stats_str)
-    if WEB_PUBLIC_DATA_DIR.exists():
-        (WEB_PUBLIC_DATA_DIR / "clinics.json").write_text(clinics_str)
-        (WEB_PUBLIC_DATA_DIR / "stats.json").write_text(stats_str)
 
     print("\n=== ENRICHMENT MERGE SUMMARY ===")
     print(json.dumps(stats["enrichment"], indent=2))

@@ -4,8 +4,8 @@ import { buildAlternates } from "@/lib/i18n";
 import { OpenDataView } from "@/components/views/OpenDataView";
 
 export const metadata: Metadata = {
-  title: "Free Australian Bulk Billing Open Data, JSON API & MCP Server",
-  description: `Download ${DATASET_STATS.totalClinics.toLocaleString()} official Australian Bulk Billing GPs, Urgent Care Clinics, and Medicare MRI/PET locations as clean JSON, query the free REST API, or use the open-source MCP package.`,
+  title: "Data Sources & Verification Methodology",
+  description: `How TrueBulkBill AU compiles and checks ${DATASET_STATS.totalClinics.toLocaleString()} Australian Bulk Billing GPs, Urgent Care Clinics, and Medicare MRI/PET locations from public Dept of Health & Healthdirect data.`,
   alternates: buildAlternates("/open-data"),
 };
 
