@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!sub) return {};
   return {
     title: `${sub.suburb} ${sub.state} ${sub.postcode} Bulk Billing 免费 GP 与诊所（本区 ${exact.length} 家 + 周边 ${nearby.length} 家）`,
-    description: `查看 ${sub.suburb} ${sub.state} ${sub.postcode} 官方核验的 ${sub.gpCount} 家 100% Bulk Billing 免费 GP、${sub.uccCount} 家免费急诊与 ${sub.mriCount} 家 Medicare MRI，含地图、电话与真实 Gap Fee 打卡。`,
+    description: `查看 ${sub.suburb} ${sub.state} ${sub.postcode} 官方核验的 ${sub.gpCount} 家 100% Bulk Billing 免费 GP、${sub.uccCount} 家免费急诊与 ${sub.mriCount} 家 Medicare MRI，含地图、电话与费用说明。`,
     alternates: buildZhAlternates(`/${sub.stateSlug}/${sub.suburbSlug}`),
   };
 }

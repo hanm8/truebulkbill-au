@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!clinic) return {};
   return {
     title: `${clinic.name} — ${clinic.billingBadge} in ${clinic.suburb} ${clinic.state} ${clinic.postcode}`,
-    description: `${clinic.name} (${clinic.address}). ${clinic.billingNote} View official Dept of Health verification, phone number, map, and community gap-fee check-ins.`,
+    description: `${clinic.name} (${clinic.address}). ${clinic.billingNote} Check billing information, contact details and directions.`,
     alternates: buildAlternates(`/clinic/${clinic.slug}`),
   };
 }

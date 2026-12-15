@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     locale: "zh_CN",
     title: "全澳洲 Bulk Billing 免费看病查询 — 独立免费诊所目录",
     description:
-      "基于澳洲卫生部与 Healthdirect 公开数据，一键查全澳 8 州 100% 免费 GP、Medicare 免费急诊 UCC、MRI 影像与患者真实 Gap Fee 打卡，零广告零留资。",
+      "基于澳洲卫生部与 Healthdirect 公开数据，一键查全澳 8 州 100% 免费 GP、Medicare 免费急诊 UCC、MRI 影像与就诊费用说明，零广告零留资。",
   },
 };
 

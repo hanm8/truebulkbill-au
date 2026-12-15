@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MapPin, Calculator, BookOpen, Sparkles, ArrowRight } from "lucide-react";
-import { ALL_SUBURBS, DATASET_STATS, STATE_META } from "@/lib/clinics";
+import { DATASET_STATS, STATE_META } from "@/lib/clinics";
 import {
   NATIONWIDE_CHINESE_HUBS,
   formatSuburbSummaryLine,
@@ -80,7 +80,6 @@ export function HomeView({ locale }: { locale: Locale }) {
 
       <NearMeFinder
         locale={locale}
-        suburbs={ALL_SUBURBS.map((s) => [s.suburb, s.state, s.postcode])}
         stats={{
           date: DATASET_STATS.dataDate,
           count: DATASET_STATS.totalClinics,

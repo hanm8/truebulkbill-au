@@ -42,8 +42,8 @@ export function TermsView({ locale }: { locale: Locale }) {
           </p>
           <p className="leading-relaxed">
             {isZh
-              ? "澳洲诊所的 Bulk Billing 全额报销政策、自付差价（Gap Fee）、医生排班、语种（普通话/粤语）、周末营业时间、是否接收新病人及预约链接随时可能变更而无事先通知。本站由自动化程序汇总公开数据及患者匿名反馈，无法保证 100% 实时准确。预约或前往就诊前，请务必致电诊所或查看诊所官网再次确认费用与报销资格。"
-              : "Clinic bulk billing policies, out-of-pocket gap fees, doctor availability, languages spoken, weekend opening hours, new-patient status, and booking links can change at any time without notice. Because this directory combines public datasets, automated website checks, and anonymous community reports, listings may contain errors or become out of date. Always confirm fees, Medicare eligibility, and opening hours directly with the clinic before booking or attending."}
+              ? "澳洲诊所的 Bulk Billing 全额报销政策、自付差价（Gap Fee）、医生排班、语种（普通话/粤语）、周末营业时间、是否接收新病人及预约链接随时可能变更而无事先通知。本站由自动化程序汇总公开数据，无法保证 100% 实时准确。预约或前往就诊前，请务必致电诊所或查看诊所官网再次确认费用与报销资格。"
+              : "Clinic bulk billing policies, out-of-pocket gap fees, doctor availability, languages spoken, weekend opening hours, new-patient status, and booking links can change at any time without notice. Because this directory combines public datasets and automated website checks, listings may contain errors or become out of date. Always confirm fees, Medicare eligibility, and opening hours directly with the clinic before booking or attending."}
           </p>
         </div>
       </div>
@@ -95,11 +95,6 @@ export function TermsView({ locale }: { locale: Locale }) {
               {isZh
                 ? "“中文/粤语医生”、“周末营业”及“在线预约直链”标签由自动化脚本定期扫描各诊所公开网页自动提取，可能出现漏检、误检或网页改版导致失效。"
                 : "Signals such as Mandarin/Cantonese availability, weekend opening hours, and direct booking links are automatically extracted from clinics' own public websites and may be incomplete, inaccurate, or outdated."}
-            </li>
-            <li>
-              {isZh
-                ? "患者匿名费用反馈（Gap Fee 打卡）由普通用户自愿提交，本站未对每条反馈逐一进行人工票据核验，仅代表该次就诊者的个人经历。"
-                : "Community gap-fee check-ins are anonymous user-submitted reports. They are not audited against invoices and reflect individual visits only."}
             </li>
             <li>
               {isZh

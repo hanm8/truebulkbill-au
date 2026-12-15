@@ -1,7 +1,7 @@
 "use client";
 import { track } from "@/lib/track";
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
   Search,
   LocateFixed,
@@ -23,13 +23,12 @@ import {
 } from "lucide-react";
 import { ClinicCard } from "./ClinicCard";
 import { ClinicMap, type MapClinic } from "./ClinicMap";
-import type { ClinicWithDistance } from "@/lib/clinics";
+import type { ClinicWithDistance, PlaceLabel } from "@/lib/clinics";
 import { localizeStateCapital, type Locale } from "@/lib/i18n";
 import { STATE_META } from "@/lib/states";
 
 interface Props {
   locale: Locale;
-  suburbs: [string, string, string][];
   stats: { date: string; count: number; suburbs: number; sites?: number };
 }
 const cityPostcodes: Record<string, string> = {
@@ -69,7 +68,8 @@ type Result = {
   results: ClinicWithDistance[];
   total: number;
   resolvedLocation?: string;
-  alternatives?: [string, string, string][];
+  alternatives?: PlaceLabel[];
+  postcodeAreas?: PlaceLabel[];
   approximate?: boolean;
 };
 
@@ -94,7 +94,22 @@ function findClinics(params: URLSearchParams, signal: AbortSignal) {
   return fetch("/api/clinics", { method: "POST", body: params, signal, cache: "no-store" });
 }
 
-export function NearMeFinder({ locale, suburbs, stats }: Props) {
+let localityRequest: Promise<PlaceLabel[]> | undefined;
+function fetchLocalities() {
+  // The same static file supplies suggestions for every visitor.
+  localityRequest ??= fetch("/api/localities")
+    .then((response) => {
+      if (!response.ok) throw new Error("Area list unavailable");
+      return response.json() as Promise<PlaceLabel[]>;
+    })
+    .catch(() => {
+      localityRequest = undefined;
+      return [];
+    });
+  return localityRequest;
+}
+
+export function NearMeFinder({ locale, stats }: Props) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
   const [query, setQuery] = useState("");
@@ -171,17 +186,29 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
     requestAnimationFrame(() => window.scrollTo({ top: saved.scrollY, behavior: "instant" }));
     track("results_restored");
   }, []);
-  const choices =
-    suggest && q
-      ? suburbs
-          .filter(
-            ([name, state, postcode]) =>
-              (!filters.state || filters.state === state) &&
-              (`${name} ${state} ${postcode}`.toLowerCase().startsWith(q) || postcode.startsWith(q)),
-          )
-          .sort(([a], [b]) => Number(b.toLowerCase() === q) - Number(a.toLowerCase() === q))
-          .slice(0, 5)
-      : [];
+  const [localities, setLocalities] = useState<PlaceLabel[]>([]);
+  useEffect(() => {
+    // Search and the server-side area picker still work if this file cannot load.
+    if (suggest && !localities.length) void fetchLocalities().then(setLocalities);
+  }, [suggest, localities.length]);
+  const choices = useMemo(() => {
+    if (!suggest || !q) return [];
+    const full = /^\d{4}$/.test(q);
+    const matches = localities.filter(
+      ([name, state, postcode]) =>
+        (!filters.state || filters.state === state) &&
+        (postcode.startsWith(q) || `${name} ${state} ${postcode}`.toLowerCase().startsWith(q)),
+    );
+    if (full) return matches;
+    return matches
+      .sort(([a], [b]) => Number(b.toLowerCase() === q) - Number(a.toLowerCase() === q) || a.localeCompare(b))
+      .slice(0, 6);
+  }, [localities, q, filters.state, suggest]);
+  useEffect(() => {
+    if (highlight >= 0 && choices[highlight]) {
+      document.getElementById("place-" + highlight)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [highlight, choices]);
   const category = categories.find(([key]) => key === filters.category)!;
   const change = (next: Partial<typeof defaults>) => {
     stage.current = "refined";
@@ -213,14 +240,15 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
     track("search_submitted");
     setSubmit((n) => n + 1);
     results.current?.focus({ preventScroll: true });
-    results.current?.scrollIntoView({ block: "start" });
+    requestAnimationFrame(() => results.current?.scrollIntoView({ block: "start" }));
   };
-  const choose = ([name, state, postcode]: string[]) => {
-    track("suggestion_selected");
+  const choose = ([name, state, postcode]: PlaceLabel, fromResults = false) => {
+    track(fromResults ? "area_choice_selected" : "suggestion_selected");
     edit([name, state, postcode].join(" "));
     showResults();
   };
   const locate = () => {
+    document.getElementById("clinic-search-input")?.blur();
     setSuggest(false);
     track("location_requested");
     const id = ++geoId.current;
@@ -282,6 +310,7 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
           const next: Result = await response.json();
           if (!abort.signal.aborted) {
             setResult(next);
+            if (next.postcodeAreas && next.postcodeAreas.length > 1) track("area_choice_shown", { phase });
             if (next.alternatives?.length) track("area_choice_shown", { phase });
             else
               track("results_loaded", {
@@ -476,11 +505,25 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
                     ))}
                   </ul>
                 </div>
-                <button type="submit" className="primary">
+                <button
+                  type="submit"
+                  className="primary"
+                  onPointerDown={(e) => {
+                    if (choices.length) e.preventDefault();
+                  }}
+                >
                   <Search size={18} aria-hidden />
                   {t("Search", "搜索")}
                 </button>
-                <button type="button" className="gps" onClick={locate} disabled={locating}>
+                <button
+                  type="button"
+                  className="gps"
+                  onClick={locate}
+                  disabled={locating}
+                  onPointerDown={(e) => {
+                    if (choices.length) e.preventDefault();
+                  }}
+                >
                   <LocateFixed size={19} aria-hidden />
                   {locating ? t("Locating…", "定位中…") : t("Near me", "定位附近")}
                 </button>
@@ -661,13 +704,13 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
                     {loading
                       ? null
                       : result.alternatives?.length
-                        ? t("Several places share this name.", "找到多个同名城区。")
+                        ? t("Choose the area you mean.", "有多个匹配城区。")
                         : coords
                           ? t("Within 20 km of you", "您附近 20 公里内")
                           : result.resolvedLocation
                             ? result.resolvedLocation +
                               (result.approximate
-                                ? t(" · 25 km from postcode centre", " · 邮编中心 25 公里内")
+                                ? t(" · 25 km from estimated centre", " · 邮编大致中心 25 公里内")
                                 : t(" · 25 km from suburb centre", " · 城区中心 25 公里内"))
                             : filters.state || t("Across Australia", "全澳洲")}
                     {result.total > 0 &&
@@ -703,6 +746,39 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
                   </button>
                 </div>
               </div>
+              {!loading && !choices.length && result.postcodeAreas && result.postcodeAreas.length > 1 && (
+                <div
+                  className="postcode-choices"
+                  role="group"
+                  aria-label={t("Search from a suburb", "从城区中心搜索")}
+                >
+                  {result.postcodeAreas.length <= 4 ? (
+                    result.postcodeAreas.map((area) => (
+                      <button key={area.join("-")} type="button" onClick={() => choose(area, true)}>
+                        {area[0]}
+                      </button>
+                    ))
+                  ) : (
+                    <select
+                      aria-label={t("Choose a suburb", "选择城区")}
+                      value=""
+                      onChange={(e) => {
+                        const area = result.postcodeAreas?.[Number(e.target.value)];
+                        if (area && e.target.value) choose(area, true);
+                      }}
+                    >
+                      <option value="">
+                        {t("Choose a suburb", "选择城区")} ({result.postcodeAreas.length})
+                      </option>
+                      {result.postcodeAreas.map((area, i) => (
+                        <option value={i} key={area.join("-")}>
+                          {area[0]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
               <div className="chips" role="group" aria-label={t("Remove filters", "移除筛选条件")}>
                 {filters.category !== "all" && (
                   <button
@@ -768,11 +844,10 @@ export function NearMeFinder({ locale, suburbs, stats }: Props) {
                   <div className="area-choices">
                     {result.alternatives.map(([name, state, postcode]) => (
                       <button
-                        key={state + postcode}
+                        key={name + state + postcode}
                         type="button"
                         onClick={() => {
-                          track("area_choice_selected");
-                          choose([name, state, postcode]);
+                          choose([name, state, postcode], true);
                         }}
                       >
                         <MapPin size={17} aria-hidden /> {name}{" "}

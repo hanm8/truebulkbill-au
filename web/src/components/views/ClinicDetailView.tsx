@@ -12,7 +12,6 @@ import {
   Clock,
 } from "lucide-react";
 import { ALL_CLINICS, STATE_META, getClinicBySlug, haversineKm } from "@/lib/clinics";
-import { getCheckInsForClinic } from "@/lib/checkins";
 import {
   localizeBillingNote,
   localizeCategoryLabel,
@@ -21,7 +20,6 @@ import {
   withLocale,
   type Locale,
 } from "@/lib/i18n";
-import { CheckInDialog } from "@/components/CheckInDialog";
 import { ClinicMap } from "@/components/ClinicMap";
 import { ClinicCard } from "@/components/ClinicCard";
 
@@ -32,7 +30,6 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
 
   const stateMeta = STATE_META[clinic.state.toLowerCase()];
   const stateDisplay = stateMeta ? localizeStateName(stateMeta.code, stateMeta.name, locale) : clinic.state;
-  const checkIns = getCheckInsForClinic(clinic.id);
 
   const nearby = ALL_CLINICS.filter((c) => c.id !== clinic.id && c.state === clinic.state)
     .map((c) => ({
@@ -210,13 +207,6 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
           </p>
         </div>
       </header>
-
-      <CheckInDialog
-        clinicId={clinic.id}
-        clinicName={clinic.name}
-        initialCheckIns={checkIns}
-        locale={locale}
-      />
 
       <ClinicMap
         clinics={[clinic, ...nearby]}
