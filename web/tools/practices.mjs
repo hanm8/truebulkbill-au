@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 // Run in the operator environment only. Never distribute a raw token as a query parameter.
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeInvite, privateStore, approvedSnapshot, blankPolicy } from "../src/lib/practice-reviews.mjs";
+import {
+  makeInvite,
+  privateStore,
+  approvedSnapshot,
+  blankPolicy,
+  invitationOrigin,
+} from "../src/lib/practice-reviews.mjs";
 
 const {
   values: options,
@@ -32,21 +38,15 @@ async function main() {
     if (!row?.name || !row.address || !row.key) throw new Error("Unknown practice");
     if (!options["verified-contact"])
       throw new Error("Verify the clinic contact against an independent practice source first");
-    const origin = new URL(
-      options.origin || (options.stage === "production" ? "https://truebulkbill.com.au" : "http://localhost:3000"),
-    );
-    if (
-      (options.stage === "production" && origin.origin !== "https://truebulkbill.com.au") ||
-      (options.stage === "development" && !["localhost", "127.0.0.1"].includes(origin.hostname)) ||
-      (options.stage === "preview" &&
-        (origin.protocol !== "https:" ||
-          !origin.hostname.startsWith("truebulkbill-au-") ||
-          !origin.hostname.endsWith(".vercel.app")))
-    )
-      throw new Error("Origin must match target");
+    const origin = invitationOrigin(options.stage, options.origin);
     const target = options.output;
     const repo = fileURLToPath(new URL("../../", import.meta.url));
-    if (!target || !isAbsolute(target) || !relative(repo, resolve(target)).startsWith("../"))
+    if (
+      !target ||
+      !isAbsolute(target) ||
+      !relative(repo, resolve(target)).startsWith("../") ||
+      !relative(await realpath(repo), await realpath(dirname(target))).startsWith("../")
+    )
       throw new Error("Use --output <new private file outside repository>");
     const previous = (await load("practice-confirmations"))[row.key];
     let policy = { ...blankPolicy, ...row.prefill };
@@ -61,7 +61,7 @@ async function main() {
       fresh ? new Date(previous.confirmedAt).toLocaleDateString("en-AU", { timeZone: "Australia/Melbourne" }) : null,
     );
     // A file collision must never erase a working invitation.
-    await writeFile(target, origin.origin + "/practice#token=" + invite.token + "\n", { flag: "wx", mode: 0o600 });
+    await writeFile(target, origin + "/practice#token=" + invite.token + "\n", { flag: "wx", mode: 0o600 });
     if (!(await store.save(invite.id, invite.record))) throw new Error("Invitation not issued");
     console.log("Invitation saved for", row.name, "valid until", invite.record.expiresAt, "review ID", invite.id);
     return;

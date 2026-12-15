@@ -47,6 +47,20 @@ export function digest(token) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+export function invitationOrigin(stage, value) {
+  const url = new URL(value || (stage === "production" ? "https://truebulkbill.com.au" : "http://localhost:3000"));
+  const clean = !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
+  const matches =
+    (stage === "production" && url.origin === "https://truebulkbill.com.au") ||
+    (stage === "development" && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)) ||
+    (stage === "preview" &&
+      url.protocol === "https:" &&
+      !url.port &&
+      /^truebulkbill-(?:au-)?[a-z0-9]{9}-hanm8s-projects\.vercel\.app$/.test(url.hostname));
+  if (!clean || !matches) throw new Error("Origin must match the project and target environment");
+  return url.origin;
+}
+
 export function makeInvite(row, policy = blankPolicy, confirmedAt = null, now = Date.now()) {
   if (!/^[0-9a-f]{20}$/.test(row.key) || !row.name || !row.address || !validPolicy(policy))
     throw new Error("Clinic identity or prefill is incomplete");

@@ -147,3 +147,21 @@ test("private backend failure does not expose the error or accept a submission",
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {});
 });
+
+test("invitation URLs must match the exact project deployment and environment", async () => {
+  const { invitationOrigin } = await lib;
+  const preview = "https://truebulkbill-abc123def-hanm8s-projects.vercel.app";
+  assert.equal(invitationOrigin("production"), "https://truebulkbill.com.au");
+  assert.equal(invitationOrigin("preview", preview), preview);
+  assert.equal(invitationOrigin("development"), "http://localhost:3000");
+  for (const value of [
+    preview.replace("hanm8s-projects", "other"),
+    preview + ".example",
+    preview + "/path",
+    preview + "?redirect=x",
+    preview.replace("https", "http"),
+  ])
+    assert.throws(() => invitationOrigin("preview", value));
+  assert.throws(() => invitationOrigin("production", preview));
+  assert.throws(() => invitationOrigin("preview", "https://truebulkbill.com.au"));
+});
