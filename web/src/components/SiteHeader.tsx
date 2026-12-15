@@ -74,10 +74,10 @@ export function SiteHeader() {
             {zh ? "费用计算器" : "Gap calculator"}
           </Link>
           <Link
-            href={withLocale(locale, "/open-data")}
-            aria-current={route === "/open-data" ? "page" : undefined}
+            href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}
+            aria-current={route.startsWith("/guides/") ? "page" : undefined}
           >
-            {zh ? "数据来源" : "Data sources"}
+            {zh ? "报销攻略" : "Guide"}
           </Link>
         </nav>
         <LanguageToggle />

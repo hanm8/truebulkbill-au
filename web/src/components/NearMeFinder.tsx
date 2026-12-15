@@ -357,7 +357,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       </div>
 
       <div className="byline">
-        <Link href={withLocale(locale, "/open-data")}>
+        <div>
           <ShieldCheck aria-hidden />
           <span>
             {t("Dept of Health & Healthdirect", "澳洲卫生部与 Healthdirect")}
@@ -366,7 +366,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
               {date}
             </small>
           </span>
-        </Link>
+        </div>
         <div>
           <Building2 aria-hidden />
           <span>

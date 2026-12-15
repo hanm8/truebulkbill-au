@@ -126,7 +126,7 @@ export function TermsView({ locale }: { locale: Locale }) {
           </h2>
           <p>
             {isZh
-              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。如果您是诊所负责人或患者，发现页面信息有误，欢迎通过诊所页的费用核验功能反馈，或在数据来源页查看数据来源以在上游 Healthdirect/NHSD 同步更正。"
+              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。如果您是诊所负责人或患者，发现页面信息有误，欢迎通过诊所页的费用核验功能反馈，并在上游 Healthdirect / NHSD 档案同步更正。"
               : "Links to clinic websites, HotDoc, HealthEngine, AutoMed, and Google Maps lead to independent third-party sites whose content and privacy practices we do not control. Clinics wishing to update their primary listing should also update their official Healthdirect / NHSD profile so upstream public records stay accurate."}
           </p>
         </section>

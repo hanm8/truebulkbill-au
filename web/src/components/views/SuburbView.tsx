@@ -134,12 +134,6 @@ export function SuburbView({
               </Link>
             ))}
         </div>
-        <Link
-          href={withLocale(locale, "/open-data")}
-          className="mt-2 inline-flex min-h-12 items-center text-sm font-semibold text-emerald-700 hover:underline"
-        >
-          {isZh ? "诊所信息来自哪里？ →" : "How we source these listings →"}
-        </Link>
       </header>
 
       <ClinicMap

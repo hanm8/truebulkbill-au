@@ -69,12 +69,6 @@ export function HubHeader({
         </span>
         <h1 className="hero-title mt-3 font-extrabold text-slate-900">{title}</h1>
         {children}
-        <Link
-          href={withLocale(locale, "/open-data")}
-          className="mt-2 inline-flex min-h-12 items-center text-sm font-semibold text-emerald-700 hover:underline"
-        >
-          {isZh ? "诊所信息来自哪里？ →" : "How we source these listings →"}
-        </Link>
       </div>
       <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 lg:block">
         <img src={image} alt={imageAlt} width={1200} height={900} className="aspect-[4/3] w-full object-cover" />
@@ -335,8 +329,8 @@ export function IndependentNote({ locale }: { locale: Locale }) {
           with the clinic before you go. In a life-threatening emergency, call <strong>000</strong>.{" "}
         </>
       )}
-      <Link href={withLocale(locale, "/open-data")} className="font-semibold text-emerald-700 hover:underline">
-        {isZh ? "查看数据来源 →" : "See our data sources →"}
+      <Link href={withLocale(locale, "/terms")} className="font-semibold text-emerald-700 hover:underline">
+        {isZh ? "查看免责与准确性说明 →" : "Terms & accuracy disclaimer →"}
       </Link>
     </aside>
   );

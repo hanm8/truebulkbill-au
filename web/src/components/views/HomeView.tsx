@@ -105,12 +105,6 @@ export function HomeView({ locale }: { locale: Locale }) {
                 : "Listings are sourced from public Australian Dept of Health & Healthdirect datasets — clearly separating $0 bulk-billed clinics from referral-based imaging."}
             </p>
           </div>
-          <Link
-            href={withLocale(locale, "/open-data")}
-            className="text-xs font-semibold text-emerald-700 hover:underline"
-          >
-            {isZh ? "查看全部公开数据源 →" : "Inspect public sources →"}
-          </Link>
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

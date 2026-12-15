@@ -73,12 +73,6 @@ export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Lo
             <div className="text-xs font-medium text-violet-800">Medicare MRI</div>
           </div>
         </div>
-        <Link
-          href={withLocale(locale, "/open-data")}
-          className="mt-2 inline-flex min-h-12 items-center text-sm font-semibold text-emerald-700 hover:underline"
-        >
-          {isZh ? "诊所信息来自哪里？ →" : "How we source these listings →"}
-        </Link>
         </div>
 
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 lg:block">

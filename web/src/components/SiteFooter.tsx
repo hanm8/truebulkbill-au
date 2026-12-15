@@ -53,7 +53,7 @@ export function SiteFooter() {
 
           <div>
             <p className="text-sm font-semibold text-slate-900">
-              {isZh ? "实用工具、数据来源与热门城区" : "Tools, Data Sources & Major Hubs"}
+              {isZh ? "实用工具与热门城区" : "Tools & Major Hubs"}
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-600">
               <li>
@@ -62,16 +62,6 @@ export function SiteFooter() {
                   className="hover:text-emerald-700 hover:underline"
                 >
                   {isZh ? "2026 Medicare 报销与自付差价计算器" : "2026 Medicare Rebate & Gap Fee Calculator"}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={withLocale(locale, "/open-data")}
-                  className="hover:text-emerald-700 hover:underline"
-                >
-                  {isZh
-                    ? "数据来源与诊所核验方式说明"
-                    : "Data Sources & Verification Methodology"}
                 </Link>
               </li>
               <li>
@@ -138,9 +128,6 @@ export function SiteFooter() {
             </Link>
             <Link href={withLocale(locale, "/privacy")} className="hover:text-emerald-700 hover:underline">
               {isZh ? "隐私政策 (Privacy Policy)" : "Privacy Policy"}
-            </Link>
-            <Link href={withLocale(locale, "/open-data")} className="hover:text-emerald-700 hover:underline">
-              {isZh ? "数据来源与纠错说明" : "Data Sources & Corrections"}
             </Link>
           </div>
           {isZh ? (

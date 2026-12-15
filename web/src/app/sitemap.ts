@@ -27,7 +27,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [
     ...bilingualEntry("/", 1.0, "daily"),
     ...bilingualEntry("/tools/gap-fee-calculator", 0.9, "weekly"),
-    ...bilingualEntry("/open-data", 0.8, "weekly"),
     ...bilingualEntry("/terms", 0.3, "weekly"),
     ...bilingualEntry("/privacy", 0.3, "weekly"),
   ];
