@@ -118,25 +118,30 @@ class BillingTests(unittest.TestCase):
 
     def test_no_autopublishing_unmatched_or_stale_sources(self):
         result = dict(billing="conditional", date=TODAY.isoformat(), url=HOME + "fees")
-        self.assertIsNone(public_item(SITE, {}, result, None, "unknown", TODAY))
+        self.assertIsNone(public_item(SITE, result, None, "unknown", TODAY))
         updated = {**SITE, "curated": True}
-        self.assertIsNone(public_item(updated, {}, dict(billing="unknown"), None, "all", TODAY))
-        entry = public_item(updated, {}, result, None, "unknown", TODAY)
+        self.assertIsNone(public_item(updated, dict(billing="unknown"), None, "all", TODAY))
+        entry = public_item(updated, result, None, "unknown", TODAY)
         self.assertEqual(entry["state"], "conditional")
         self.assertNotIn("confirmation", entry)
-        old = public_item({**SITE, "slug": "old"}, {}, dict(billing="unknown"), None, "unknown", TODAY)
+        old = public_item({**SITE, "slug": "old"}, dict(billing="unknown"), None, "unknown", TODAY)
         self.assertEqual(old["state"], "review")
         self.assertFalse(old["government"])
         self.assertIsNone(
             public_item(
                 updated,
-                {},
                 dict(billing="unknown"),
                 dict(billing="all", date="2025-01-01", url=HOME + "fees"),
                 "unknown",
                 TODAY,
             )
         )
+
+    def test_reduced_private_fees_never_create_a_bulk_billing_listing(self):
+        row = {**SITE, "curated": True}
+        review = {"date": TODAY.isoformat(), "url": row["feesUrl"], "billing": "private"}
+        for signal in ("unknown", "conditional", "all", "review"):
+            self.assertIsNone(public_item(row, {"billing": signal}, review, "unknown", TODAY))
 
     def test_hotdoc_requires_exact_id_url_and_check_date(self):
         item = dict(

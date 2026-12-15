@@ -226,6 +226,7 @@ def classify(text, today):
 
 def site_matches(c, text):
     """A dedicated practice name alone cannot distinguish multiple branches on one domain."""
+
     def compact(x):
         return re.sub(r"\D+", "", x or "")
 

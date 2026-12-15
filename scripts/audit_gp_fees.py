@@ -114,17 +114,19 @@ def hotdoc_results(path, index, today):
     return result
 
 
-def public_item(c, result, site, manual, booking, today):
+def audit_state(government, site_signal, manual, booking):
+    if manual and (manual.get("discrepancy") or site_signal not in (UNKNOWN, manual["billing"])):
+        return "review", True
+    return reconcile(government, manual["billing"] if manual else site_signal, booking), False
+
+
+def public_item(c, site, manual, booking, today):
     # A signed-off edit by a directory operator is still NOT a practice confirmation.
     manual = manual if manual and fresh(manual["date"], today) else None
     if manual and manual["url"] != c.get("feesUrl"):
         raise ValueError("Recheck the clinic's published fee link before using the review")
     site_signal = site["billing"]
-    state = reconcile(c["government"], site_signal, booking)
-    manual_conflict = False
-    if manual:
-        manual_conflict = bool(manual.get("discrepancy") or site_signal not in (UNKNOWN, manual["billing"]))
-        state = "review" if manual_conflict else reconcile(c["government"], manual["billing"], booking)
+    state, manual_conflict = audit_state(c["government"], site_signal, manual, booking)
     # Never present a booking-only observation as the clinic's published policy.
     if not c["government"] and not c["slug"] and site_signal == UNKNOWN and not manual:
         return None
@@ -138,7 +140,9 @@ def public_item(c, result, site, manual, booking, today):
         or (not manual and (state not in ("clinic_only", "conditional") or c["needsReview"]))
     ):
         return None
-    if not c["slug"] and state in ("private", UNKNOWN):
+    if not c["slug"] and (
+        state in ("private", UNKNOWN) or (manual and manual["billing"] not in ("all", "conditional"))
+    ):
         return None
     # If a previous official listing vanishes and there is no fee evidence, flag it.
     if c["slug"] and not c["government"]:
@@ -214,7 +218,11 @@ def export(rows, results, cache, day, today, hotdoc, publish):
         observed = results[key]
         site = analyse(c, observed, today)
         booking = authorized.get(key, UNKNOWN)
-        entry = public_item(c, observed, site, reviewed.get(key), booking, today)
+        manual = reviewed.get(key)
+        if manual and not fresh(manual["date"], today):
+            manual = None
+        entry = public_item(c, site, manual, booking, today)
+        comparison, _ = audit_state(c["government"], site["billing"], manual, booking)
         if entry:
             practices.append(entry)
         audit.append(
@@ -238,15 +246,17 @@ def export(rows, results, cache, day, today, hotdoc, publish):
                 "webPolicy": site["billing"],
                 "standardFeeCandidate": site.get("standardFeeCandidate"),
                 "standardFeeSource": site.get("standardFeeSource"),
-                "feeUrl": site.get("url"),
+                "feeUrl": manual["url"] if manual else site.get("url"),
+                "reviewedPolicy": manual["billing"] if manual else None,
+                "reviewedOn": manual["date"] if manual else None,
+                "reviewNote": manual["note"] if manual else None,
+                "reviewNoteZh": manual["zh"] if manual else None,
                 "evidence": site.get("evidence", []),
                 "errors": observed.get("errors", []),
                 "hotdocUrl": links.get(key),
                 "hotdoc": booking,
-                "manualReview": key in reviewed and fresh(reviewed[key]["date"], today),
-                "comparison": entry["state"]
-                if entry
-                else reconcile(c["government"], site["billing"], booking),
+                "manualReview": bool(manual),
+                "comparison": entry["state"] if entry else comparison,
                 "inDirectory": bool(entry),
             }
         )

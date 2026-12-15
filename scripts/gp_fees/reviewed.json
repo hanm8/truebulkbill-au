@@ -55,5 +55,12 @@
     "billing": "all",
     "note": "The clinic lists bulk billing for Medicare GP consultations. Check costs for other services.",
     "zh": "诊所说明持 Medicare 卡的 GP 普通问诊可全额结算。其他服务请确认费用。"
+  },
+  "54b06e0315213127f8ea": {
+    "date": "2026-12-15",
+    "url": "https://carnegiemedicalcentre.com/patient-information/",
+    "billing": "private",
+    "note": "Private billing. A reduced price for a card holder is still a fee. Confirm applicable charges and appointment time.",
+    "zh": "私人收费。部分持卡人有费用减免，仍需付费。预约前请确认适用费率和时段。"
   }
 }
