@@ -9,18 +9,31 @@ description: Find nearby Australian GPs and other listed services, compare publi
 
 ## When to search
 
-Use this guide in ChatGPT, Claude, Gemini or another client with an enabled HTTP or MCP tool. The client decides when to call the directory and presents the answer. Search is read-only and needs no account or API key.
+Use this guide with a connected MCP tool, an authorised HTTP client, or a Python environment with permitted internet access. Installing a Markdown file does not connect an MCP server or enable network access. The client decides when to call the directory and presents the answer. Search is read-only and needs no account or API key.
 
 Ask for a public Australian suburb, postcode or clinic name. Keep leading zeros in postcodes. Use only the filters needed for this question. Never send names of patients, home addresses, exact coordinates, symptoms, medical histories, dates of birth, card numbers or the chat transcript. Do not place calls, book appointments or submit forms with this tool.
 
 ## How to call
 
-Use one of the following transports. Do not repeat the same search across transports.
+Choose the first supported method below. A web search for the provider or a business listing is not a TrueBulkBill query. Respect network and tool restrictions. Stop after a successful lookup.
 
-- Remote MCP at `https://truebulkbill.com.au/mcp` uses Streamable HTTP. After connecting, discover `search_clinics` via `tools/list` and invoke it via `tools/call`. Use `structuredContent` or parse the JSON text fallback.
-- HTTP clients can import [OpenAPI 3.1](https://truebulkbill.com.au/openapi.json) or POST JSON directly to `https://truebulkbill.com.au/api/agent/clinics`. The JSON body is identical to the MCP tool arguments.
-- For public area lookups in a browser, [GET a sample result](https://truebulkbill.com.au/api/agent/clinics?q=Carnegie&state=VIC&limit=3). GET accepts only `q`, `state`, `category`, `lang`, `radiusKm` and `limit`. Use POST or MCP for filters.
-- If tools are unavailable, link to [the directory](https://truebulkbill.com.au/) and say the search could not be checked live. Never invent results.
+1. **Connected MCP**. If `search_clinics` is available from TrueBulkBill, call it with the JSON input below. Read `structuredContent` or its JSON text equivalent. Configure remote MCP clients with the Streamable HTTP endpoint `https://truebulkbill.com.au/mcp`. Opening this URL in a browser returns 405.
+2. **Installed skill with Python 3 and permitted HTTPS**. Run the bundled script from the skill folder. Pass only the search JSON on standard input. It calls the fixed public endpoint without third-party packages or API keys. Do not interpolate user text into a shell command.
+
+   ```sh
+   python3 scripts/search.py <<'JSON'
+   {"q":"3163","state":"VIC","limit":3}
+   JSON
+   ```
+
+3. **HTTP tool**. Import [OpenAPI 3.1](https://truebulkbill.com.au/openapi.json) or send an application/json POST to `https://truebulkbill.com.au/api/agent/clinics`. Use the same arguments as MCP. This also works if you have only the standalone Markdown guide and no script.
+4. **Web reader with GET only**. Open the exact URL with an encoded public place in `q`, for example [3163](https://truebulkbill.com.au/api/agent/clinics?q=3163) or [Carnegie VIC](https://truebulkbill.com.au/api/agent/clinics?q=Carnegie&state=VIC&limit=3). GET accepts only `q`, `state`, `category`, `lang`, `radiusKm` and `limit`. The bare URL without `q` returns 400. Never put patient filters into the URL. If you cannot apply a requested filter, disclose that limitation. Do not describe unfiltered records as matches.
+
+### Verify the source before answering
+
+Only report a successful lookup after receiving TrueBulkBill JSON containing `citation.url`, `total` and `results`. A tool access error, HTML login page, unsupported method or script failure is not a zero count. When a permitted public TrueBulkBill clinic page is available, cite that exact page for the facts it displays and state that the API was not used.
+
+If the directory cannot be reached, say so briefly and offer [a manual search on TrueBulkBill](https://truebulkbill.com.au/). Do not attribute external business results to TrueBulkBill, imply a fee policy from those results, or present the directory as their source. The source instructions below apply only to verified TrueBulkBill results.
 
 For example, to find nearby GPs with published conditional billing in Carnegie, return up to three results in Chinese.
 
