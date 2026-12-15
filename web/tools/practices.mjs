@@ -2,7 +2,7 @@
 // Run in the operator environment only. Never distribute a raw token as a query parameter.
 import { readFile, realpath, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   makeInvite,
@@ -45,7 +45,7 @@ async function main() {
       !target ||
       !isAbsolute(target) ||
       !relative(repo, resolve(target)).startsWith("../") ||
-      !relative(await realpath(repo), await realpath(dirname(target))).startsWith("../")
+      !relative(await realpath(repo), resolve(await realpath(dirname(target)), basename(target))).startsWith("../")
     )
       throw new Error("Use --output <new private file outside repository>");
     const previous = (await load("practice-confirmations"))[row.key];
