@@ -144,7 +144,6 @@ def load_postcodes():
     raw = json.loads((DATA_DIR / "australian_postcodes_raw.json").read_text())
     by_postcode = defaultdict(list)
     by_state_locality = {}
-    compact_index = {}
 
     for row in raw:
         pc = str(row.get("postcode") or "").strip().zfill(4)
@@ -166,13 +165,9 @@ def load_postcodes():
         key = (st, slugify(loc_title))
         if key not in by_state_locality:
             by_state_locality[key] = entry
-        # Compact lookup for postcode search
-        if pc not in compact_index:
-            compact_index[pc] = {"postcode": pc, "state": st, "suburbs": [], "lat": round(lat_f, 5), "lng": round(lng_f, 5)}
-        if loc_title not in compact_index[pc]["suburbs"] and len(compact_index[pc]["suburbs"]) < 8:
-            compact_index[pc]["suburbs"].append(loc_title)
-
-    return by_postcode, by_state_locality, compact_index
+    # The public search index is built separately from G-NAF. Do not replace
+    # it with the address-normalisation feed when refreshing clinic listings.
+    return by_postcode, by_state_locality
 
 
 def resolve_suburb_postcode(address: str, state: str, lat: float, lng: float, by_postcode, explicit_suburb=None, explicit_postcode=None):
@@ -241,7 +236,7 @@ def main():
     if args.refresh:
         refresh_feeds()
 
-    by_postcode, by_state_locality, compact_postcodes = load_postcodes()
+    by_postcode, by_state_locality = load_postcodes()
     verified_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     clinics = []
@@ -561,7 +556,6 @@ def main():
     (DATA_DIR / "clinics.json").write_text(json.dumps(clinics, separators=(",", ":")))
     (DATA_DIR / "suburbs.json").write_text(json.dumps(suburbs_list, separators=(",", ":")))
     (DATA_DIR / "stats.json").write_text(json.dumps(stats, indent=2))
-    (DATA_DIR / "postcodes_index.json").write_text(json.dumps(compact_postcodes, separators=(",", ":")))
 
     print(f"=== DATASET BUILD COMPLETE ===")
     print(f"Total verified official clinics: {len(clinics):,}")

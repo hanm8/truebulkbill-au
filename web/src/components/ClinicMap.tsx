@@ -402,7 +402,7 @@ export function ClinicMap({
             if (clustered) return '<a href="' + href + '">' + safeName + "<b>" + safeBadge + "</b></a>";
             return `<b>${safeBadge}</b><strong>${safeName}</strong>
               ${escapeHtml(c.address)}${c.phone ? '<a data-action="call" href="tel:' + c.phone.replace(/[^+\d]/g, "") + '">' + (isZh ? "致电 " : "Call ") + escapeHtml(c.phone) + "</a>" : ""}
-              <a href="${href}">${isZh ? "查看详情与费用反馈 →" : "Clinic details &amp; fees →"}</a>`;
+              <a href="${href}">${isZh ? "查看详情与费用说明 →" : "Clinic details &amp; fees →"}</a>`;
           });
           const heading = clustered ? "<strong>" + title + "</strong>" : "";
           marker.bindPopup(

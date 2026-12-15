@@ -4,12 +4,7 @@ import statsRaw from "@/data/stats.json";
 import postcodesRaw from "@/data/postcodes_index.json";
 
 export type CategoryKey =
-  | "gp"
-  | "urgent-care"
-  | "mri-imaging"
-  | "pet-imaging"
-  | "womens-health"
-  | "mental-health";
+  "gp" | "urgent-care" | "mri-imaging" | "pet-imaging" | "womens-health" | "mental-health";
 
 export interface Clinic {
   id: string;
@@ -19,7 +14,8 @@ export interface Clinic {
   category: CategoryKey;
   categoryLabel: string;
   categorySlug: string;
-  billingStatus: "100_percent_bulk_billing" | "medicare_eligible_confirm_bulk_bill" | "medicare_funded_clinic";
+  billingStatus:
+    "100_percent_bulk_billing" | "medicare_eligible_confirm_bulk_bill" | "medicare_funded_clinic";
   billingBadge: string;
   billingNote: string;
   address: string;
@@ -66,13 +62,9 @@ export interface SuburbSummary {
   mentalHealthCount: number;
 }
 
-export interface PostcodeEntry {
-  postcode: string;
-  state: string;
-  suburbs: string[];
-  lat: number;
-  lng: number;
-}
+// G-NAF locality points. A false fifth entry marks a secondary postcode.
+type Area = [name: string, state: string, lat: number, lng: number, primary?: boolean];
+export type PlaceLabel = [name: string, state: string, postcode: string];
 
 export interface DatasetStats {
   generatedAt: string;
@@ -100,27 +92,33 @@ export interface DatasetStats {
 
 export { STATE_META } from "./states";
 
-export const CATEGORY_META: Record<string, { key: CategoryKey; slug: string; label: string; shortLabel: string; description: string }> = {
+export const CATEGORY_META: Record<
+  string,
+  { key: CategoryKey; slug: string; label: string; shortLabel: string; description: string }
+> = {
   "bulk-billing-gp": {
     key: "gp",
     slug: "bulk-billing-gp",
     label: "Bulk Billing GPs",
     shortLabel: "100% Bulk Billing GP",
-    description: "General practices registered on the Australian Government's official Bulk Billing GP Finder (100% bulk billed eligible Medicare GP consults).",
+    description:
+      "General practices registered on the Australian Government's official Bulk Billing GP Finder (100% bulk billed eligible Medicare GP consults).",
   },
   "urgent-care": {
     key: "urgent-care",
     slug: "urgent-care",
     label: "Medicare Urgent Care Clinics",
     shortLabel: "Urgent Care (UCC)",
-    description: "Federal Medicare Urgent Care Clinics — walk-in urgent non-life-threatening care, 100% bulk billed with Medicare card.",
+    description:
+      "Federal Medicare Urgent Care Clinics — walk-in urgent non-life-threatening care, 100% bulk billed with Medicare card.",
   },
   "bulk-billing-mri": {
     key: "mri-imaging",
     slug: "bulk-billing-mri",
     label: "Medicare MRI Imaging",
     shortLabel: "MRI Imaging",
-    description: "Licensed Medicare-eligible MRI units across Australia (LSPN accredited). Confirm $0 gap bulk billing for your referral item when booking.",
+    description:
+      "Licensed Medicare-eligible MRI units across Australia (LSPN accredited). Confirm $0 gap bulk billing for your referral item when booking.",
   },
   "pet-scan": {
     key: "pet-imaging",
@@ -161,11 +159,13 @@ export const CHINESE_HUB_SUBURBS = [
 export const ALL_CLINICS: Clinic[] = clinicsRaw as Clinic[];
 export const ALL_SUBURBS: SuburbSummary[] = suburbsRaw as SuburbSummary[];
 export const DATASET_STATS: DatasetStats = statsRaw as DatasetStats;
-export const POSTCODES_INDEX: Record<string, PostcodeEntry> = postcodesRaw as Record<string, PostcodeEntry>;
+const POSTCODES_INDEX = postcodesRaw as unknown as Record<string, Area[]>;
 
 const CLINIC_BY_SLUG = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.slug, c]));
 const CLINIC_BY_ID = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.id, c]));
-const SUBURB_BY_KEY = new Map<string, SuburbSummary>(ALL_SUBURBS.map((s) => [`${s.stateSlug}/${s.suburbSlug}`, s]));
+const SUBURB_BY_KEY = new Map<string, SuburbSummary>(
+  ALL_SUBURBS.map((s) => [`${s.stateSlug}/${s.suburbSlug}`, s]),
+);
 
 export function getClinicBySlug(slug: string): Clinic | undefined {
   return CLINIC_BY_SLUG.get(slug);
@@ -189,9 +189,7 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
@@ -203,7 +201,7 @@ export function getClinicsForSuburb(
   stateSlug: string,
   suburbSlug: string,
   categoryKey?: CategoryKey,
-  nearbyRadiusKm = 10
+  nearbyRadiusKm = 10,
 ): { exact: ClinicWithDistance[]; nearby: ClinicWithDistance[]; suburb: SuburbSummary | undefined } {
   const sub = getSuburb(stateSlug, suburbSlug);
   const stateCode = stateSlug.toUpperCase();
@@ -211,7 +209,7 @@ export function getClinicsForSuburb(
     (c) =>
       c.state === stateCode &&
       c.suburbSlug === suburbSlug.toLowerCase() &&
-      (!categoryKey || c.category === categoryKey)
+      (!categoryKey || c.category === categoryKey),
   ).sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
 
   if (!sub) {
@@ -233,31 +231,51 @@ export function getClinicsForSuburb(
   return { exact, nearby: nearby.slice(0, 18), suburb: sub };
 }
 
-type Place = Pick<SuburbSummary, "suburb" | "state" | "postcode" | "lat" | "lng"> & {
-  approximate?: boolean;
-};
-
-const normalise = (value: string) => value.toLowerCase().replace(/[,\s]+/g, " ").trim();
+type Place = Pick<SuburbSummary, "suburb" | "state" | "postcode" | "lat" | "lng">;
+const normalise = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[,\s]+/g, " ")
+    .trim();
 const places = new Map<string, Place[]>();
-function indexPlace(place: Place) {
+const byPostcode = new Map<string, Place[]>();
+export const LOCALITY_LABELS: PlaceLabel[] = [];
+
+function indexPlace(place: Place, primary = true) {
   const { suburb, state, postcode } = place;
-  for (const alias of [suburb, `${suburb} ${state}`, `${suburb} ${postcode}`, `${suburb} ${state} ${postcode}`]) {
+  const aliases = [`${suburb} ${postcode}`, `${suburb} ${state} ${postcode}`];
+  if (primary) aliases.push(suburb, `${suburb} ${state}`);
+  for (const alias of aliases) {
     const key = normalise(alias);
     const matches = places.get(key) || [];
-    // The index also contains mail-only postcodes (over 100 for Sydney).
-    // Do not offer those as alternative suburbs when a local listing exists.
-    if (place.approximate && !alias.endsWith(postcode) &&
-        matches.some(m => m.state === state && !m.approximate)) continue;
-    if (!matches.some(m => m.state === state && m.postcode === postcode)) matches.push(place);
+    if (!matches.some((m) => m.state === state && m.postcode === postcode)) matches.push(place);
     places.set(key, matches);
   }
 }
-// Prefer a local centre. A postcode estimate also covers suburbs with no local listing.
-ALL_SUBURBS.forEach(indexPlace);
-for (const pc of Object.values(POSTCODES_INDEX)) {
-  for (const suburb of pc.suburbs) {
-    indexPlace({ suburb, state: pc.state, postcode: pc.postcode, lat: pc.lat, lng: pc.lng, approximate: true });
+
+// Use all mapped localities, even if no clinic is listed there. Deduplicate
+// matching display labels without dropping a postcode shared across states.
+for (const [postcode, entries] of Object.entries(POSTCODES_INDEX)) {
+  const group: Place[] = [];
+  for (const [suburb, state, lat, lng, primary] of entries) {
+    if (group.some((p) => p.state === state && p.suburb === suburb)) continue;
+    const place = { suburb, state, postcode, lat, lng };
+    group.push(place);
+    LOCALITY_LABELS.push([suburb, state, postcode]);
+    indexPlace(place, primary);
+    if (
+      (suburb === "Darwin City" && state === "NT") ||
+      (suburb === "Brisbane City" && state === "QLD") ||
+      (suburb === "Canberra Central" && state === "ACT")
+    ) {
+      indexPlace({ ...place, suburb: suburb.split(" ")[0] });
+    }
   }
+  byPostcode.set(postcode, group);
+}
+// Preserve lookups for clinic-specific aliases without advertising them as suburbs.
+for (const sub of ALL_SUBURBS) {
+  if (!places.has(normalise(`${sub.suburb} ${sub.state} ${sub.postcode}`))) indexPlace(sub);
 }
 
 export function searchClinics(params: {
@@ -276,7 +294,8 @@ export function searchClinics(params: {
   results: ClinicWithDistance[];
   total: number;
   resolvedLocation?: string;
-  alternatives?: [string, string, string][];
+  alternatives?: PlaceLabel[];
+  postcodeAreas?: PlaceLabel[];
   approximate?: boolean;
 } {
   const q = (params.q || "").trim().toLowerCase();
@@ -293,24 +312,31 @@ export function searchClinics(params: {
   let resolvedLocation: string | undefined;
 
   let approximate = false;
+  let postcodeAreas: PlaceLabel[] | undefined;
   if (q && targetLat === undefined) {
-    const pc = /^\d{4}$/.test(q) ? POSTCODES_INDEX[q] : undefined;
-    if (pc) {
-      targetLat = pc.lat;
-      targetLng = pc.lng;
-      resolvedLocation = `${pc.suburbs.slice(0, 2).join(", ")} ${pc.state} ${pc.postcode}`;
-      approximate = true;
+    const areas = byPostcode.get(q)?.filter((p) => !stateCode || p.state === stateCode);
+    if (areas?.length) {
+      const states = new Set(areas.map((p) => p.state));
+      postcodeAreas = areas.map((p) => [p.suburb, p.state, p.postcode]);
+      // Never average separate states into a single (possibly remote) location.
+      if (states.size > 1) return { results: [], total: 0, alternatives: postcodeAreas };
+      const first = areas[0];
+      targetLat = areas.reduce((sum, p) => sum + p.lat, 0) / areas.length;
+      targetLng = areas.reduce((sum, p) => sum + p.lng, 0) / areas.length;
+      approximate = areas.length > 1;
+      resolvedLocation = [approximate ? "" : first.suburb, first.state, first.postcode]
+        .filter(Boolean)
+        .join(" ");
     } else {
-      const matches = (places.get(normalise(q)) || []).filter(s => !stateCode || s.state === stateCode);
+      const matches = (places.get(normalise(q)) || []).filter((s) => !stateCode || s.state === stateCode);
       if (matches.length > 1) {
-        return { total: 0, results: [], alternatives: matches.map(s => [s.suburb, s.state, s.postcode]) };
+        return { total: 0, results: [], alternatives: matches.map((s) => [s.suburb, s.state, s.postcode]) };
       }
       if (matches.length === 1) {
         const match = matches[0];
         targetLat = match.lat;
         targetLng = match.lng;
         resolvedLocation = `${match.suburb} ${match.state} ${match.postcode}`;
-        approximate = !!match.approximate;
       }
     }
   }
@@ -335,7 +361,8 @@ export function searchClinics(params: {
     }
 
     if (q) {
-      const hay = `${c.name} ${c.suburb} ${c.postcode} ${c.address} ${c.state} ${c.categoryLabel}`.toLowerCase();
+      const hay =
+        `${c.name} ${c.suburb} ${c.postcode} ${c.address} ${c.state} ${c.categoryLabel}`.toLowerCase();
       if (!hay.includes(q)) continue;
     }
     filtered.push(c);
@@ -356,6 +383,7 @@ export function searchClinics(params: {
     total: filtered.length,
     results: filtered.slice(0, limit),
     resolvedLocation,
+    postcodeAreas,
     approximate,
   };
 }

@@ -1352,3 +1352,45 @@ body:has(dialog:modal) {
 @media (max-width: 640px) {
   .city-start > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.entry ul {
+  max-height: min(17rem, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.entry li span { flex: none; font-variant-numeric: tabular-nums; }
+.postcode-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-block: .6rem; }
+.postcode-choices button,
+.postcode-choices select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .4rem .6rem;
+  border: 1px solid #bad5c9;
+  border-radius: 12px;
+  background: #f1f9f5;
+  font-size: .85rem;
+  font-weight: 650;
+  color: #105d48;
+}
+.postcode-choices button:hover { background: #deefe6; }
+@media(max-width: 450px) {
+  .postcode-choices button { padding-inline: .3rem; font-size: .78rem; }
+}
+
+@media (max-width: 640px) {
+  .entry { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .entry ul {
+    position: static;
+    grid-column: 1 / -1;
+    width: calc(100% + 9px);
+    margin-left: -9px;
+    padding: .15rem;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .entry li { min-height: 44px; }
+}

@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!clinic) return {};
   return {
     title: `${clinic.name} — ${localizeClinicBadge(clinic, "zh")}（${clinic.suburb} ${clinic.state} ${clinic.postcode}）`,
-    description: `${clinic.name} 地址：${clinic.address}。查看澳洲联邦卫生部官方 Bulk Billing 核验状态、电话、地图导航及社区患者真实 Gap Fee 打卡。`,
+    description: `${clinic.name} 地址：${clinic.address}。查看澳洲联邦卫生部官方 Bulk Billing 核验状态、费用说明、电话及地图导航。`,
     alternates: buildZhAlternates(`/clinic/${clinic.slug}`),
   };
 }

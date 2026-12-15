@@ -22,8 +22,8 @@ export function SiteFooter() {
             </p>
             <p className="mt-2 text-sm text-slate-600">
               {isZh
-                ? "独立的澳洲诊所查询服务，免费使用，无需注册。诊所信息来自公开名录，实际费用由就诊者自愿反馈。"
-                : "An independent Australian clinic directory. Search for free, without an account. Clinic listings come from public sources and fee reports come from patients."}
+                ? "独立的澳洲诊所查询服务，免费使用，无需注册。诊所信息来自公开名录，实际费用请向诊所确认。"
+                : "An independent Australian clinic directory. Search for free, without an account. Listings come from public sources. Confirm fees with the clinic."}
             </p>
             <p className="mt-3 text-xs text-slate-500">
               {isZh
@@ -180,6 +180,14 @@ export function SiteFooter() {
             </>
           )}
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-slate-600">
+          {isZh ? "城区邮编和坐标经本网站汇总和取整，仅供查询。" : "Locality names, postcodes and coordinates are grouped and rounded for search. "}
+          Incorporates or developed using{" "}
+          <a href="https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf" className="underline">G-NAF</a>
+          {" "}© Geoscape Australia licensed by the Commonwealth of Australia under the{" "}
+          <a href="https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf/resource/09f74802-08b1-4214-a6ea-3591b2753d30" className="underline">Open Geo-coded National Address File (G-NAF) End User Licence Agreement</a>.
+          {" "}{isZh ? "数据不提供担保。请勿将其用于未经核实的邮寄地址。" : "Provided without warranty. Verify mailing addresses independently."}
+        </p>
       </div>
     </footer>
   );

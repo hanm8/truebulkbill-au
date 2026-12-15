@@ -37,8 +37,8 @@ export function PrivacyView({ locale }: { locale: Locale }) {
           </h2>
           <p>
             {isZh
-              ? "我们不要求您注册、登录或填写姓名、手机号、电子邮箱、Medicare 卡号、私人医保号或任何个人健康症状/病历信息。请勿在匿名费用反馈备注栏中填写任何可识别个人身份的信息（如姓名、电话或详细病情）。"
-              : "We do not require accounts, email addresses, phone numbers, names, Medicare card numbers, private health fund details, or medical records. Please do not enter any personal health details or identifying information in optional community check-in notes."}
+              ? "我们不要求您注册、登录或填写姓名、手机号、电子邮箱、Medicare 卡号、私人医保号或任何个人健康症状/病历信息。请勿填写任何可识别个人身份的信息（如姓名、电话或详细病情）。"
+              : "We do not require accounts, email addresses, phone numbers, names, Medicare card numbers, private health fund details, or medical records. Please do not enter any personal health details or identifying information."}
           </p>
         </section>
 
@@ -54,10 +54,10 @@ export function PrivacyView({ locale }: { locale: Locale }) {
                 : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile. When opening a clinic, this tab holds the last search and results in memory for one return trip, for up to ten minutes. We do not write your location to browser storage."}
             </li>
             <li>
-              <strong>{isZh ? "匿名费用核验打卡（Check-ins）：" : "Anonymous gap-fee check-ins:"}</strong>{" "}
+              <strong>{isZh ? "以往提交的费用反馈" : "Previous fee reports"}</strong>{" "}
               {isZh
-                ? "仅保存您主动提交的诊所 ID、是否全额报销/自付金额、就诊类型（普通成人/优惠卡/儿童）、是否支持中文、可选简短备注及提交时间，并公开展示在对应诊所页以帮助其他居民。"
-                : "When you submit a gap-fee report, we store only the clinic ID, billing outcome/gap amount, patient category, language flag, optional note, and timestamp. These reports are displayed publicly on that clinic's page."}
+                ? "页面暂时关闭了费用反馈功能。此前提交的信息可能包括诊所 ID、是否全额报销/自付金额、就诊类型（普通成人/优惠卡/儿童）、是否支持中文、可选简短备注及提交时间，目前不会在诊所页面展示。"
+                : "Fee reporting is paused. Past submissions may include the clinic ID, billing outcome/gap amount, patient category, language flag, optional note, and timestamp. These reports are hidden on clinic pages."}
             </li>
             <li>
               <strong>{isZh ? "基础服务器运行日志：" : "Standard hosting & security logs:"}</strong>{" "}
@@ -93,7 +93,7 @@ export function PrivacyView({ locale }: { locale: Locale }) {
           <p>
             {isZh ? (
               <>
-                请注意：本站公开诊所目录与用户匿名反馈可能包含误差或过期信息，详细免责条款请参阅{" "}
+                请注意：本站公开诊所目录可能包含误差或过期信息，详细免责条款请参阅{" "}
                 <Link href={withLocale(locale, "/terms")} className="font-semibold text-emerald-700 underline">
                   使用条款与免责声明
                 </Link>
@@ -101,7 +101,7 @@ export function PrivacyView({ locale }: { locale: Locale }) {
               </>
             ) : (
               <>
-                Directory listings and community reports may contain errors or become outdated; please also read our{" "}
+                Directory listings may contain errors or become outdated; please also read our{" "}
                 <Link href={withLocale(locale, "/terms")} className="font-semibold text-emerald-700 underline">
                   Terms &amp; Conditions and Accuracy Disclaimer
                 </Link>

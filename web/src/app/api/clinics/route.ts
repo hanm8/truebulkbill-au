@@ -78,7 +78,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   return NextResponse.json(
     {
       ...payload,
-      attribution: "Public data compiled from Australian Department of Health & Healthdirect open datasets.",
+      attribution: "Clinic data from Australian Department of Health and Healthdirect. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
     },
     {
       headers: {
