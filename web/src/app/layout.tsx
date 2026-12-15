@@ -43,6 +43,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-AU" className={`${ui.variable} ${editorial.variable}`}>
+      <head>
+        <link rel="describedby" type="text/plain" href="/llms.txt" />
+        <link rel="service-doc" type="text/markdown" href="/AGENTS.md" />
+        <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/openapi.json" />
+      </head>
       <body className="flex min-h-dvh flex-col antialiased">
         <DirectoryMetrics />
         <SiteHeader />

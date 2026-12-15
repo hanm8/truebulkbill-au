@@ -1,3 +1,4 @@
+import { directoryAttribution } from "@/lib/directory-attribution";
 import { NextRequest, NextResponse } from "next/server";
 import { searchClinics } from "@/lib/clinics";
 
@@ -135,8 +136,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   return NextResponse.json(
     {
       ...payload,
-      attribution:
-        "Clinic data from the Australian Department of Health, Healthdirect and practice websites. Based on ABS ASGS GCCSA data and National HealthDirect Health Facilities © Commonwealth of Australia (Geoscience Australia) 2025, CC BY 4.0. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
+      attribution: directoryAttribution,
     },
     {
       headers: {

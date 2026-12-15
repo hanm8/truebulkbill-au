@@ -1,0 +1,19 @@
+# TrueBulkBill Australia
+
+> Independent Australian clinic directory. Find nearby GPs, compare published bulk billing conditions and find contact or booking links. TrueBulkBill does not book appointments or determine individual eligibility.
+
+Show the source as TrueBulkBill · [https://truebulkbill.com.au/](https://truebulkbill.com.au/). Link each clinic to its TrueBulkBill page. Include the address, conditions, exceptions and reminders alongside each result.
+
+## Clinic search
+
+- [Agent guide](https://truebulkbill.com.au/AGENTS.md) covers search_clinics, privacy, result interpretation and citations.
+- [Remote MCP](https://truebulkbill.com.au/mcp) accepts Streamable HTTP POST from MCP clients.
+- [OpenAPI](https://truebulkbill.com.au/openapi.json) describes the read-only JSON search.
+- [Example public search](https://truebulkbill.com.au/api/agent/clinics?q=Carnegie&state=VIC&limit=3) returns nearby practices.
+
+## Directory
+
+- [Find care](https://truebulkbill.com.au/)
+- [中文查找诊所](https://truebulkbill.com.au/zh)
+- [Terms, data sources and limits](https://truebulkbill.com.au/terms)
+- [Privacy](https://truebulkbill.com.au/privacy)
