@@ -1,3 +1,4 @@
+import { callToConfirm } from "@/lib/gp-fees";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { FeeExample } from "@/components/FeeExample";
@@ -159,30 +160,8 @@ export function FeeQuestionView({ slug, locale }: { slug: QuestionSlug; locale: 
           )}
         </div>
         <aside>
-          <h2>{t("What to ask reception", "给前台打电话时可以这样问")}</h2>
-          <blockquote lang="en-AU">
-            {eligibility
-              ? "“Will this doctor bulk bill my appointment at that time? Do I need to bring a particular card?”"
-              : "“Will this GP bulk bill my visit? Are any services charged separately?”"}
-          </blockquote>
-          {zh && (
-            <p>
-              {eligibility
-                ? "这位医生在这个时段能为我全额结算吗？需要带哪种卡？"
-                : "这位医生能为本次问诊免除自付吗？有没有另行收费的项目？"}
-            </p>
-          )}
-          <p>
-            {eligibility
-              ? t(
-                  "The finder combines general listings with explicit patient rules where we have them. It cannot confirm your personal eligibility.",
-                  "搜索会同时列出普通全额结算及明确符合所选条件的记录。最终请向诊所核实。",
-                )
-              : t(
-                  "A mixed practice may appear under “Conditions” if we know its rules, or “Check first” if its fees are unclear.",
-                  "已知条件的诊所会出现在“有条件”下，收费信息不清的则列在“待确认”下。",
-                )}
-          </p>
+          <h2>{t("Before you book", "预约前")}</h2>
+          <p>{callToConfirm[locale]}</p>
           <a href="#finder">{t("Find a nearby GP", "查找附近 GP")} ↑</a>
         </aside>
       </section>

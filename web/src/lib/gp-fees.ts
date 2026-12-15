@@ -233,13 +233,20 @@ export function visitRules(e?: GPEvidence): RuleLine[] {
     ];
   if (group === "private")
     return [{ kind: "paid", en: "Standard GP visits attract a fee.", zh: "普通 GP 问诊需付费。" }];
-  return [
-    {
-      kind: "phone",
-      en: "Ask whether your GP will bulk bill this visit.",
-      zh: "请致电确认这位医生能否为本次问诊免除自付。",
-    },
-  ];
+  return [callToConfirm];
+}
+
+export const callToConfirm: RuleLine = {
+  kind: "phone",
+  en: "You may need to call the clinic to confirm.",
+  zh: "可能需要致电诊所确认。",
+};
+
+// Keep any practice-specific instructions, without adding a second reminder.
+export function detailVisitRules(e?: GPEvidence) {
+  const rules = visitRules(e);
+  if (rules.some((line) => line.kind === "phone" || line.kind === "check")) return rules;
+  return [...rules, callToConfirm];
 }
 
 export function gpNote(evidence: GPEvidence | undefined, lang: "en" | "zh"): string {

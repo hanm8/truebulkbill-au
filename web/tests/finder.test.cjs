@@ -581,3 +581,20 @@ test("published conditions describe actual criteria in both languages without fe
   assert.equal(gp.activeConfirmation({ ...update, summaryZh: "收费 30 澳元" }, now), undefined);
   assert.equal(gp.activeConfirmation({ ...update, summary: "Fee $35" }, now), undefined);
 });
+
+test("clinic details give one short call reminder without repeating clinic-specific guidance", () => {
+  const general = { state: "government_only", government: true };
+  const standard = gp.detailVisitRules(general);
+  assert.equal(standard.filter((line) => line.kind === "phone").length, 1);
+  assert.equal(standard.at(-1).en, "You may need to call the clinic to confirm.");
+  assert.equal(standard.at(-1).zh, "可能需要致电诊所确认。");
+  assert(!gp.visitRules(general).some((line) => line.kind === "phone"));
+  const review = { state: "review" };
+  assert.deepEqual(gp.detailVisitRules(review), [gp.callToConfirm]);
+  const rule = { kind: "phone", en: "Call to check Saturday hours.", zh: "周六营业时间请电话确认。" };
+  assert.deepEqual(gp.detailVisitRules({ ...review, policy: { lines: [rule] } }), [rule]);
+  for (const clinic of lib.ALL_CLINICS.filter((c) => c.category === "gp")) {
+    const lines = gp.detailVisitRules(clinic.gpEvidence);
+    assert(lines.filter((l) => l.kind === "phone").length <= 1, clinic.slug);
+  }
+});

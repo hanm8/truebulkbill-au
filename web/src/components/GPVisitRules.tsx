@@ -8,7 +8,7 @@ import {
   PhoneCall,
   type LucideIcon,
 } from "lucide-react";
-import { visitRules, type GPEvidence, type RuleLine } from "@/lib/gp-fees";
+import { detailVisitRules, visitRules, type GPEvidence, type RuleLine } from "@/lib/gp-fees";
 import type { Locale } from "@/lib/i18n";
 
 const icons: Record<RuleLine["kind"], LucideIcon> = {
@@ -22,9 +22,17 @@ const icons: Record<RuleLine["kind"], LucideIcon> = {
   phone: PhoneCall,
 };
 
-export function GPVisitRules({ evidence, locale }: { evidence?: GPEvidence; locale: Locale }) {
+export function GPVisitRules({
+  evidence,
+  locale,
+  detail = false,
+}: {
+  evidence?: GPEvidence;
+  locale: Locale;
+  detail?: boolean;
+}) {
   const zh = locale === "zh";
-  const rules = visitRules(evidence);
+  const rules = detail ? detailVisitRules(evidence) : visitRules(evidence);
   return (
     <ul className="visit-rules" aria-label={zh ? "适用条件和例外" : "Eligibility and exceptions"}>
       {rules.map(({ kind, en, zh: cn }, index) => {

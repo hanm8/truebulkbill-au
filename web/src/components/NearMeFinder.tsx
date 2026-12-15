@@ -513,7 +513,7 @@ export function NearMeFinder({ locale, stats, context, initial }: Props) {
                   : t("Use my location", "用我的位置找附近诊所")}
               </button>
               <div className="search-alternative">
-                {t("or search by suburb, postcode or clinic", "或输入城区、邮编或诊所名")}
+                {t("or enter a suburb, postcode or clinic", "或输入城区、邮编或诊所名")}
               </div>
               <form
                 className="searchline"
@@ -529,17 +529,19 @@ export function NearMeFinder({ locale, stats, context, initial }: Props) {
                 }}
               >
                 <div className="entry">
-                  <label className="visually-hidden" htmlFor="clinic-search-input">
-                    {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
+                  <label className="search-pin" htmlFor="clinic-search-input">
+                    <MapPin size={21} aria-hidden />
+                    <span className="visually-hidden">
+                      {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
+                    </span>
                   </label>
-                  <MapPin size={21} aria-hidden />
                   <input
                     id="clinic-search-input"
                     name="q"
                     type="search"
                     role="combobox"
                     value={query}
-                    placeholder={t("e.g. Carnegie or 3163", "例如 Carnegie 或 3163")}
+                    placeholder={t("Carnegie or 3163", "Carnegie 或 3163")}
                     required
                     spellCheck={false}
                     autoComplete="off"

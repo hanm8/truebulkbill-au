@@ -172,12 +172,8 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             {clinic.category==="gp" ? isZh ? clinic.name+" 看 GP 能免自付吗？" : "Does "+clinic.name+" bulk bill?" : isZh ? "费用政策与信息来源" : "Billing and sources"}
           </h2>
           {clinic.category === "gp"
-            ? <GPVisitRules evidence={clinic.gpEvidence} locale={locale} />
+            ? <GPVisitRules evidence={clinic.gpEvidence} locale={locale} detail />
             : <p className="mt-1">{localizeBillingNote(clinic, locale)}</p>}
-          <p className="mt-2 font-medium text-emerald-900">
-            {isZh ? "预约时可问诊所：“这位医生在这个时段看诊能免自付吗？需要带什么证件？”"
-              : "Ask when booking, “Will this doctor bulk bill my visit at that time? Which card should I bring?”"}
-          </p>
           {clinic.gpEvidence?.feeUrl && (
             <p className="mt-2 text-sm">
               <a href={clinic.gpEvidence.feeUrl} data-action="fees" target="_blank" rel="noreferrer" className="font-semibold text-emerald-800 underline">

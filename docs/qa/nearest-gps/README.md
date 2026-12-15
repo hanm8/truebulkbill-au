@@ -18,6 +18,12 @@ Tested on 16 December 2026 in Melbourne against a local production build. The st
 
 The initial mobile [home](home-before.jpg) and [Carnegie](carnegie-before.jpg) screenshots can be compared with the [new home](home-after.jpg) and [new Carnegie results](carnegie-after.jpg).
 
+## Search and booking follow-up
+
+The [focused input](input-after.jpg) now groups the pin and the text field in one outline, with room on both sides of the text. Compare the [previous field](input-before.jpg), [320 px viewport](narrow.jpg), [Chinese field](focus-zh.jpg) and [keyboard selection](suggestions.jpg). Verified tapping a suburb in the list and selecting one with the arrow keys and Enter.
+
+The [clinic detail page](detail-after.jpg) replaces the [previous booking script](detail-before.jpg) with a short phone reminder. If the practice already has a specific check or call instruction, the page keeps that instruction alone. Both fee guides use the short version.
+
 ## Coverage and method
 
 The routing comparison used all 1,896 former directory entries and 14 new area paths. All former paths still resolve in the directory lookup. The active directory has 1,875 areas with at least one listing. Thirty-five older area names are retained for incoming links. Fifty GP records were regrouped when the end of the street address matched a G-NAF locality, state and postcode. Original identifiers, clinic URLs and source coordinates were preserved.
