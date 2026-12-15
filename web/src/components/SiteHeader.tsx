@@ -23,6 +23,17 @@ export function SiteHeader() {
     return () => document.removeEventListener("pointerdown", close);
   }, [zh]);
 
+  if (route === "/practice") {
+    return (
+      <header className="mast">
+        <div className="shell">
+          <a className="brand" href="/"><HeartPulse aria-hidden />TrueBulkBill<span>AU</span></a>
+          <span className="text-xs font-semibold text-emerald-900">Clinic portal</span>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="mast" lang={zh ? "zh-Hans-AU" : "en-AU"}>
       <a href="#main" className="skip">

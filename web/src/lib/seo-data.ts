@@ -35,6 +35,7 @@ export interface ClinicCounts {
   onlineBookingCount: number;
 }
 
+/** GP counts include every listed GP regardless of billing status. */
 export function countClinics(list: Clinic[]): ClinicCounts {
   const counts: ClinicCounts = {
     total: list.length,

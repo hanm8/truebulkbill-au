@@ -14,6 +14,7 @@ export type MapClinic = Pick<
   | "category"
   | "categoryLabel"
   | "categorySlug"
+  | "gpEvidence"
   | "billingStatus"
   | "billingBadge"
   | "address"
@@ -477,7 +478,7 @@ export function ClinicMap({
             key={useGoogle ? "google" : "leaflet"}
             ref={containerRef}
             className={`${heightClass} w-full`}
-            aria-label={isZh ? "全澳 Bulk Billing 诊所地图" : "Map of bulk billing clinics"}
+            aria-label={isZh ? "全澳诊所地图" : "Map of clinics"}
           />
         </>
       )}

@@ -21,8 +21,8 @@ export async function generateMetadata({
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb);
   if (!sub) return {};
   return {
-    title: `${sub.suburb} ${sub.state} ${sub.postcode} Bulk Billing 免费 GP 与诊所（本区 ${exact.length} 家 + 周边 ${nearby.length} 家）`,
-    description: `查看 ${sub.suburb} ${sub.state} ${sub.postcode} 官方核验的 ${sub.gpCount} 家 100% Bulk Billing 免费 GP、${sub.uccCount} 家免费急诊与 ${sub.mriCount} 家 Medicare MRI，含地图、电话与费用说明。`,
+    title: `${sub.suburb} ${sub.state} ${sub.postcode} GP 与诊所收费信息（本区 ${exact.length} 家 + 周边 ${nearby.length} 家）`,
+    description: `查看 ${sub.suburb} ${sub.state} ${sub.postcode} ${sub.gpCount} 家 GP 诊所、${sub.uccCount} 家紧急护理与 ${sub.mriCount} 家 Medicare MRI，含地图、电话与费用说明。预约 GP 前请确认自付费用。`,
     alternates: buildZhAlternates(`/${sub.stateSlug}/${sub.suburbSlug}`),
   };
 }

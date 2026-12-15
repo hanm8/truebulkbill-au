@@ -64,6 +64,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
           categorySlug: c.categorySlug,
           billingStatus: c.billingStatus,
           billingBadge: c.billingBadge,
+          gpEvidence: c.gpEvidence && { state: c.gpEvidence.state, government: c.gpEvidence.government, confirmation: c.gpEvidence.confirmation },
           address: c.address,
           suburb: c.suburb,
           state: c.state,
@@ -78,7 +79,7 @@ function respond(searchParams: URLSearchParams, isPrivate = false) {
   return NextResponse.json(
     {
       ...payload,
-      attribution: "Clinic data from Australian Department of Health and Healthdirect. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
+      attribution: "Clinic data from the Australian Department of Health, Healthdirect and practice websites. Based on ABS ASGS GCCSA data and National HealthDirect Health Facilities © Commonwealth of Australia (Geoscience Australia) 2025, CC BY 4.0. Locality search adapted from G-NAF © Geoscape Australia. See https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf for the licence and attribution.",
     },
     {
       headers: {

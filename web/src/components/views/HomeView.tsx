@@ -23,10 +23,10 @@ export function HomeView({ locale }: { locale: Locale }) {
       ? [
           {
             "@type": "Question",
-            name: "如何在全澳洲查找真正的 100% Bulk Billing 免费家庭医生 (GP)？",
+            name: "如何在全澳洲查找家庭医生 (GP) 和收费信息？",
             acceptedAnswer: {
               "@type": "Answer",
-              text: `在 TrueBulkBill AU 输入澳洲任意邮编、区名或点击“定位附近 (GPS)”，即可检索澳洲联邦卫生部与 Healthdirect 官方公示的全澳 ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} 家 100% Bulk Billing 免费 GP 诊所。`,
+              text: `在 TrueBulkBill AU 输入澳洲任意邮编、区名或点击“定位附近 (GPS)”，即可检索全澳名录中 ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} 家 GP 诊所。预约时请向诊所确认本次服务的自付费用。`,
             },
           },
           {
@@ -34,7 +34,7 @@ export function HomeView({ locale }: { locale: Locale }) {
             name: "2025 年 11 月澳洲 Bulk Billing 新政有哪些变化？",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "澳洲联邦政府于 2025 年 11 月 1 日实施 BBPIP 全额报销激励计划：承诺为所有符合条件的 Medicare 患者 100% 全额报销的 GP 诊所可获 12.5% 季度补贴，并统一公示在官方 Bulk Billing Finder 名单中。",
+              text: "BBPIP 为符合计划条件的 GP 服务提供激励。诊所是否为本次服务全额报销，请在预约时确认。",
             },
           },
           {
@@ -49,10 +49,10 @@ export function HomeView({ locale }: { locale: Locale }) {
       : [
           {
             "@type": "Question",
-            name: "How do I find a 100% bulk billing GP near me in Australia?",
+            name: "How do I find a GP and check fees in Australia?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: `Enter your postcode, suburb, or click 'Near Me (GPS)' on TrueBulkBill AU. We index ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} official 100% Bulk Billing GPs directly from the Australian Government Department of Health & Healthdirect Bulk Billing Practice Finder across all 8 states and territories.`,
+              text: `Enter your postcode, suburb, or click 'Near Me (GPS)' on TrueBulkBill AU. We index ${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} GP clinics across all 8 states and territories. Ask the practice about fees and Medicare eligibility before booking.`,
             },
           },
           {
@@ -60,7 +60,7 @@ export function HomeView({ locale }: { locale: Locale }) {
             name: "What changed with Bulk Billing in Australia since November 2025?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "Under the Federal Government's Bulk Billing Practice Incentive Program (BBPIP) launched 1 November 2025, clinics that commit to bulk billing 100% of eligible Medicare consultations receive a 12.5% quarterly incentive loading and are listed on the official Medicare Bulk Billing Practice Finder.",
+              text: "The Bulk Billing Practice Incentive Program supports eligible GP services. Ask the practice whether your appointment will be bulk billed and whether any fees apply.",
             },
           },
           {
@@ -93,12 +93,12 @@ export function HomeView({ locale }: { locale: Locale }) {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="care-types-heading" className="section-title font-bold text-slate-900">
-              {isZh ? "澳洲 Medicare 核心免费与补贴医疗服务" : "Medicare care services across Australia"}
+              {isZh ? "澳洲医疗服务与收费信息" : "Medicare care services across Australia"}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {isZh
-                ? "所有机构信息均同步自澳洲卫生部与 Healthdirect 公开数据，清晰区分 $0 全额报销与需确认转诊自付的项目。"
-                : "Listings are sourced from public Australian Dept of Health & Healthdirect datasets — clearly separating $0 bulk-billed clinics from referral-based imaging."}
+                ? "浏览诊所与医疗服务信息。GP 收费因医生和服务而异，预约前请确认自付费用。"
+                : "Browse clinics and care services. GP fees vary by doctor and service, so confirm out-of-pocket costs before booking."}
             </p>
           </div>
         </div>
@@ -108,12 +108,12 @@ export function HomeView({ locale }: { locale: Locale }) {
             {
               img: "/images/service-gp-consult.jpg",
               alt: isZh ? "澳洲家庭医生诊室问诊实景" : "Australian GP consulting with a patient in a sunlit office",
-              badge: isZh ? "$0 全额报销" : "$0 Bulk Billed",
+              badge: isZh ? "收费信息" : "Check fees",
               count: `${(DATASET_STATS.byCategory.gp || 0).toLocaleString()} ${isZh ? "家 GP" : "GPs"}`,
-              title: isZh ? "100% 全额报销家庭医生" : "Bulk Billing GPs",
+              title: isZh ? "家庭医生" : "GP clinics",
               desc: isZh
-                ? "联邦 BBPIP 官方名录诊所，符合 Medicare 条件的普通问诊 0 元自付。"
-                : "Registered under the Federal Bulk Billing Practice Incentive Program.",
+                ? "预约前请确认医生是否为本次服务全额报销，以及是否有自付费用。"
+                : "Check whether your doctor bulk bills the service and ask about any out-of-pocket fee.",
               href: withLocale(locale, hubPath("weekend")),
             },
             {
@@ -205,8 +205,8 @@ export function HomeView({ locale }: { locale: Locale }) {
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500">
                   {isZh
-                    ? `${(DATASET_STATS.byState[st.code] || 0).toLocaleString()} 家核验诊所 · ${localizeStateCapital(st.code, st.capital, locale)}`
-                    : `${(DATASET_STATS.byState[st.code] || 0).toLocaleString()} verified clinics · ${st.capital}`}
+                    ? `${(DATASET_STATS.byState[st.code] || 0).toLocaleString()} 家诊所 · ${localizeStateCapital(st.code, st.capital, locale)}`
+                    : `${(DATASET_STATS.byState[st.code] || 0).toLocaleString()} listed clinics · ${st.capital}`}
                 </div>
               </div>
               <ArrowRight
@@ -272,8 +272,8 @@ export function HomeView({ locale }: { locale: Locale }) {
           </h2>
           <p className="mt-1.5 text-sm text-slate-700">
             {isZh
-              ? "点击任意城区直接查看该区及周边 10 公里内的官方 100% 免费 GP、免费急诊 UCC 与 Medicare MRI，并支持一键下载小红书/微信存图长卡。"
-              : "Jump directly to verified local & nearby (within 10km) bulk billing GPs, Urgent Care Clinics, and MRI scanners — with one-click shareable PNG cards."}
+              ? "点击任意城区直接查看该区及周边 10 公里内的GP 诊所及收费信息、紧急护理 UCC 与 Medicare MRI，并支持一键下载小红书/微信存图长卡。"
+              : "Jump directly to local and nearby (within 10 km) GP clinics, Urgent Care Clinics, and MRI scanners — with one-click shareable PNG cards."}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {NATIONWIDE_CHINESE_HUBS.map((hub) => (
@@ -304,7 +304,7 @@ export function HomeView({ locale }: { locale: Locale }) {
           <p className="mt-1.5 text-sm text-slate-600">
             {isZh
               ? "一键计算普通 GP (Item 23)、长时问诊 (Item 36)、心理健康计划与儿童牙科 (CDBS) 的真实 Medicare 报销额与全家每年省钱总额。"
-              : "Estimate your out-of-pocket gap for MBS Item 23, Item 36, Mental Health plans, and Child Dental (CDBS) — and see how much switching to a 100% Bulk Billing GP saves your family per year."}
+              : "Estimate your out-of-pocket gap for MBS Item 23, Item 36, Mental Health plans, and Child Dental (CDBS) and compare possible out-of-pocket costs."}
           </p>
           <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
             {isZh ? "打开免费计算器" : "Open free calculator"}{" "}

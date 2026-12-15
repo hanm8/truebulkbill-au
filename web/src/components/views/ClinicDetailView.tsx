@@ -4,7 +4,7 @@ import {
   MapPin,
   Phone,
   ExternalLink,
-  ShieldCheck,
+  Info,
   Navigation,
   ArrowLeft,
   CalendarCheck,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/i18n";
 import { ClinicMap } from "@/components/ClinicMap";
 import { ClinicCard } from "@/components/ClinicCard";
+import { ClinicConfirmation } from "@/components/ClinicConfirmation";
 
 export function ClinicDetailView({ slug, locale }: { slug: string; locale: Locale }) {
   const isZh = locale === "zh";
@@ -96,9 +97,10 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
       <header className="rounded-3xl bg-white p-4 shadow-xs ring-1 ring-slate-200 sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            <Info className="h-4 w-4" aria-hidden="true" />
             {localizeClinicBadge(clinic, locale)}
           </span>
+          <ClinicConfirmation clinic={clinic} locale={locale} />
         </div>
 
         <h1 className="hero-title mt-3 font-extrabold text-slate-900">{clinic.name}</h1>
@@ -168,6 +170,15 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             {isZh ? "预约时可问诊所：“我的这次就诊能全额报销吗？我需要自付多少钱？”"
               : "Ask when booking, “Will you bulk bill my visit, and what would I pay out of pocket?”"}
           </p>
+          {clinic.gpEvidence?.feeUrl && (
+            <p className="mt-2 text-sm">
+              <a href={clinic.gpEvidence.feeUrl} data-action="fees" target="_blank" rel="noreferrer" className="font-semibold text-emerald-800 underline">
+                {isZh ? "诊所收费说明" : "Clinic fee policy"}
+              </a>
+              {" · "}{isZh ? "网页核对 " : "Page checked "}{clinic.gpEvidence.checkedAt}
+              {!clinic.gpEvidence.government && (isZh ? " · 本次政府专门名录未匹配到该诊所" : " · No match in this government finder snapshot")}
+            </p>
+          )}
           {(clinic.openWeekends || (clinic.languages && clinic.languages.length > 0)) && (
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
               {clinic.openWeekends && (
@@ -197,12 +208,13 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             </div>
           )}
           <p className="mt-2 text-xs text-slate-500">
-            {isZh ? "官方数据源：" : "Official Source: "}
+            {clinic.sourceUrl !== clinic.gpEvidence?.feeUrl && <>
+            {isZh ? "资料来源 " : "Source "}
             <a href={clinic.sourceUrl} target="_blank" rel="noreferrer" className="font-medium underline">
               {clinic.sourceName}
             </a>{" "}
             · {isZh ? `最近同步 ${clinic.verifiedAt}` : `Last synced ${clinic.verifiedAt}`}
-            {" · "}{localizeCategoryLabel(clinic, locale)} · {clinic.medicareProgram}
+            {" · "}</>}{localizeCategoryLabel(clinic, locale)}{clinic.medicareProgram && " · " + clinic.medicareProgram}
             {clinic.lspn ? ` · Medicare LSPN: ${clinic.lspn}` : ""}
           </p>
         </div>
@@ -221,8 +233,8 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
           <div className="flex items-center justify-between gap-2">
             <h2 className="section-title font-bold text-slate-900">
               {isZh
-                ? `${clinic.suburb} 周边其他 Bulk Billing 诊所`
-                : `Nearby Bulk Billing Clinics Near ${clinic.suburb}`}
+                ? `${clinic.suburb} 周边其他诊所`
+                : `Other clinics near ${clinic.suburb}`}
             </h2>
             {stateMeta && (
               <Link

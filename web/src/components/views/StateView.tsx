@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ALL_CLINICS, DATASET_STATS, STATE_META, getSuburbsByState } from "@/lib/clinics";
 import { localizeStateCapital, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
-import { ClinicCard } from "@/components/ClinicCard";
+import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 
 export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Locale }) {
   const isZh = locale === "zh";
@@ -31,28 +31,28 @@ export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Lo
         <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
           {meta.code} ·{" "}
           {isZh
-            ? `数据源自澳洲卫生部公开名录（${DATASET_STATS.dataDate}）`
-            : `Sourced from Dept of Health Public Data (${DATASET_STATS.dataDate})`}
+            ? `诊所名录（${DATASET_STATS.dataDate}）`
+            : `Clinic directory (${DATASET_STATS.dataDate})`}
         </span>
         <h1 className="hero-title mt-3 font-extrabold text-slate-900">
           {isZh
-            ? `${stateDisplay}（${capDisplay}及周边）Bulk Billing 免费 GP 与诊所总览`
-            : `Bulk billing GPs and clinics in ${meta.name}`}
+            ? `${stateDisplay}（${capDisplay}及周边）GP 与诊所收费信息`
+            : `GPs and clinics in ${meta.name}`}
         </h1>
         <p className="mt-2 max-w-3xl text-sm text-slate-600 sm:text-base">
           {isZh ? (
             <>
               共收录 {stateDisplay} <strong>{suburbs.length.toLocaleString()}</strong> 个城区的{" "}
-              <strong>{stateClinics.length.toLocaleString()}</strong> 家官方核验诊所（含{" "}
-              {gpCount.toLocaleString()} 家 100% 免费 GP、{uccCount} 家联邦免费急诊 UCC、{mriCount} 家
-              Medicare 认证 MRI）。
+              <strong>{stateClinics.length.toLocaleString()}</strong> 家诊所（含{" "}
+              {gpCount.toLocaleString()} 家 GP 诊所、{uccCount} 家联邦免费急诊 UCC、{mriCount} 家
+              Medicare 认证 MRI）。预约 GP 前请确认自付费用。
             </>
           ) : (
             <>
-              Showing <strong>{stateClinics.length.toLocaleString()}</strong> officially listed clinics across{" "}
+              Showing <strong>{stateClinics.length.toLocaleString()}</strong> listed clinics across{" "}
               <strong>{suburbs.length.toLocaleString()}</strong> {meta.name} suburbs (
-              {gpCount.toLocaleString()} 100% Bulk Billing GPs, {uccCount} Federal Medicare Urgent Care
-              Clinics, and {mriCount} Medicare-eligible MRI units).
+              {gpCount.toLocaleString()} GP clinics, {uccCount} Federal Medicare Urgent Care
+              Clinics, and {mriCount} Medicare-eligible MRI units). Confirm GP fees before booking.
             </>
           )}
         </p>
@@ -61,7 +61,7 @@ export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Lo
           <div className="rounded-2xl bg-emerald-50 p-3.5">
             <div className="text-2xl font-extrabold text-emerald-900">{gpCount.toLocaleString()}</div>
             <div className="text-xs font-medium text-emerald-800">
-              {isZh ? "100% 免费 GP" : "Bulk Billing GPs"}
+              {isZh ? "GP 诊所" : "Listed GPs"}
             </div>
           </div>
           <div className="rounded-2xl bg-sky-50 p-3.5">
@@ -114,15 +114,14 @@ export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Lo
       <section>
         <h2 className="section-title font-bold text-slate-900">
           {isZh
-            ? `${stateDisplay} 精选 100% Bulk Billing 诊所`
-            : `Featured 100% Bulk Billing Clinics in ${meta.name}`}
+            ? `${stateDisplay} 精选诊所`
+            : `Featured Clinics in ${meta.name}`}
         </h2>
         <div className="mt-4 grid gap-3.5">
           {stateClinics
-            .filter((c) => c.billingStatus === "100_percent_bulk_billing")
             .slice(0, 20)
             .map((c) => (
-              <ClinicCard key={c.id} clinic={c} locale={locale} />
+              <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
             ))}
         </div>
       </section>

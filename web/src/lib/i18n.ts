@@ -1,3 +1,4 @@
+import { gpLabel, gpNote } from "./gp-fees";
 import type { Clinic, SuburbSummary } from "@/lib/clinics";
 
 export type Locale = "en" | "zh";
@@ -17,9 +18,9 @@ export const STATE_ZH: Record<string, { name: string; capital: string }> = {
 
 export const CATEGORY_ZH: Record<string, { label: string; shortLabel: string; description: string }> = {
   "bulk-billing-gp": {
-    label: "100% 全额报销家庭医生 (Bulk Billing GP)",
-    shortLabel: "全额免费 GP",
-    description: "已注册澳洲联邦卫生部官方 Bulk Billing GP 名单的家庭医生诊所（符合 Medicare 条件的普通问诊 0 元自付 Gap）。",
+    label: "家庭医生收费信息 (GP)",
+    shortLabel: "家庭医生 GP",
+    description: "政府名录及诊所官网列出的家庭医生。请确认适用人群、医生和收费时段。",
   },
   "urgent-care": {
     label: "联邦 Medicare 免费急诊诊所 (Urgent Care)",
@@ -103,7 +104,7 @@ export function buildZhAlternates(enPath: string) {
 
 export function localizeClinicBadge(clinic: Clinic, locale: Locale): string {
   if (locale === "en") return clinic.billingBadge;
-  if (clinic.category === "gp") return "100% 全额报销 GP ($0 Gap)";
+  if (clinic.category === "gp") return gpLabel(clinic.gpEvidence,locale);
   if (clinic.category === "urgent-care") return "100% 免费急诊 UCC";
   if (clinic.category === "mri-imaging") return "Medicare 认证 MRI（预约确认自付）";
   if (clinic.category === "pet-imaging") return "Medicare 认证 PET 扫描";
@@ -122,7 +123,7 @@ export function localizeCategoryLabel(clinic: Clinic, locale: Locale): string {
 export function localizeBillingNote(clinic: Clinic, locale: Locale): string {
   if (locale === "en") return clinic.billingNote;
   if (clinic.category === "gp") {
-    return "已收录于澳洲联邦卫生部官方 Bulk Billing GP 名单（BBPIP 计划：符合条件的 Medicare 普通问诊 100% 全额报销，$0 自付差价）。";
+    return gpNote(clinic.gpEvidence,locale);
   }
   if (clinic.category === "urgent-care") {
     return "澳洲联邦 Medicare Urgent Care Clinic 免费急诊诊所——持 Medicare 卡即可免费看非危及生命的急诊，支持 Walk-in 与延长营业时间。";

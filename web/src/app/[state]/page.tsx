@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ state: st
   if (!meta) return {};
   const count = DATASET_STATS.byState[meta.code] || 0;
   return {
-    title: `Bulk Billing GP & Clinics in ${meta.name} (${count.toLocaleString()} Verified Clinics)`,
-    description: `Find ${count.toLocaleString()} official 100% Bulk Billing GPs, Medicare Urgent Care Clinics, and MRI/PET imaging centres across ${meta.name} (${meta.capital} & regional suburbs).`,
+    title: `Bulk Billing, GP Fees and Clinics in ${meta.name} (${count.toLocaleString()} Listed Clinics)`,
+    description: `Explore ${count.toLocaleString()} listed clinics, including GPs, Medicare Urgent Care Clinics, and MRI/PET imaging centres across ${meta.name} (${meta.capital} & regional suburbs). Confirm GP fees before booking.`,
     alternates: buildAlternates(`/${meta.slug}`),
   };
 }

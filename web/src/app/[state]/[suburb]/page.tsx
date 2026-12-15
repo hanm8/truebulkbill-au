@@ -21,8 +21,8 @@ export async function generateMetadata({
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb);
   if (!sub) return {};
   return {
-    title: `Bulk Billing GP & Clinics in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length} Local + ${nearby.length} Nearby)`,
-    description: `Compare ${sub.gpCount} official 100% Bulk Billing GPs, ${sub.uccCount} Medicare Urgent Care Clinics, and ${sub.mriCount} Medicare MRI units in ${sub.suburb} ${sub.state} ${sub.postcode} plus ${nearby.length} verified clinics within 10km.`,
+    title: `GPs and Clinics in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length} Local + ${nearby.length} Nearby)`,
+    description: `Compare ${sub.gpCount} listed GP clinics, ${sub.uccCount} Medicare Urgent Care Clinics, and ${sub.mriCount} Medicare MRI units in ${sub.suburb} ${sub.state} ${sub.postcode} plus ${nearby.length} clinics within 10km. Confirm GP fees before booking.`,
     alternates: buildAlternates(`/${sub.stateSlug}/${sub.suburbSlug}`),
   };
 }

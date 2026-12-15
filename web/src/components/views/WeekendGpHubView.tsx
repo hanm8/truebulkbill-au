@@ -30,17 +30,17 @@ export function WeekendGpHubView({ locale }: { locale: Locale }) {
   const suburbs = topSuburbs(WEEKEND_CLINICS, 18);
   const checked = WEBSITE_CHECKED_COUNT;
   const date = DATASET_STATS.dataDate;
-  const crumb = isZh ? "周末营业的 Bulk Billing GP" : "Weekend bulk billing GPs";
+  const crumb = isZh ? "周末营业的 GP" : "Weekend GPs";
 
   const faqs: Faq[] = isZh
     ? [
         {
-          q: "周末哪里可以看 Bulk Billing 的家庭医生？",
-          a: "本页列出 " + fmt(total) + " 家网站注明周六或周日营业的诊所，其中 " + fmt(gp) + " 家是列入公开 Bulk Billing 名单的 GP 诊所，" + fmt(ucc) + " 家是 Medicare 紧急护理诊所。",
+          q: "周末哪里可以看家庭医生？",
+          a: "本页列出 " + fmt(total) + " 家网站注明周六或周日营业的诊所，其中 " + fmt(gp) + " 家是 GP 诊所，" + fmt(ucc) + " 家是 Medicare 紧急护理诊所。",
         },
         {
           q: "周末看 GP 会多收费吗？",
-          a: "列入 Bulk Billing 名单的诊所需要为符合条件的 Medicare 服务 Bulk Billing，但不符合条件的服务可能收费。周末预约前，请先问前台这次是否 Bulk Billing。",
+          a: "收费因诊所和服务而异。周末预约前，请先问前台是否有额外费用，以及本次服务能否全额报销。",
         },
         {
           q: "哪些诊所 7 天营业？",
@@ -53,15 +53,15 @@ export function WeekendGpHubView({ locale }: { locale: Locale }) {
       ]
     : [
         {
-          q: "Where can I see a bulk billing GP on the weekend?",
-          a: "This page lists " + fmt(total) + " clinics whose websites show Saturday or Sunday hours: " + fmt(gp) + " GP clinics on the public bulk billing listing and " + fmt(ucc) + " Medicare Urgent Care Clinics.",
+          q: "Where can I see a GP on the weekend?",
+          a: "This page lists " + fmt(total) + " clinics whose websites show Saturday or Sunday hours: " + fmt(gp) + " GP clinics and " + fmt(ucc) + " Medicare Urgent Care Clinics.",
         },
         {
-          q: "Do bulk billing GPs charge more on weekends?",
-          a: "Practices on the bulk billing listing must bulk bill eligible Medicare services, but services that are not eligible can still be charged. Ask reception whether your weekend appointment will be bulk billed before you go.",
+          q: "Do GPs charge more on weekends?",
+          a: "Fees vary by practice and service. Ask reception whether weekend fees apply and whether your appointment will be bulk billed before you go.",
         },
         {
-          q: "Which bulk billing clinics are open 7 days?",
+          q: "Which clinics are open 7 days?",
           a: fmt(sevenDay) + " clinics on this page say on their websites that they open 7 days. They are listed first in each state.",
         },
         {
@@ -73,7 +73,7 @@ export function WeekendGpHubView({ locale }: { locale: Locale }) {
   const jsonLd = ldGraph(
     breadcrumbLd(locale, [{ name: crumb, path }]),
     sectionListLd(
-      isZh ? "按州划分的周末营业诊所" : "Weekend bulk billing clinics by state",
+      isZh ? "按州划分的周末营业诊所" : "Weekend clinics by state",
       groups.map((g) => ({
         name: localizeStateName(g.code, g.name, locale) + " (" + g.clinics.length + ")",
         url: absUrl(locale, path) + "#" + g.slug,
@@ -88,23 +88,22 @@ export function WeekendGpHubView({ locale }: { locale: Locale }) {
       <Crumbs locale={locale} trail={[{ name: crumb, path }]} />
       <HubHeader
         locale={locale}
-        title={isZh ? "周末营业的 Bulk Billing GP：周六、周日与 7 天诊所" : "Weekend bulk billing GPs: Saturday, Sunday and 7-day clinics"}
+        title={isZh ? "周末营业的 GP：周六、周日与 7 天诊所" : "Weekend GPs: Saturday, Sunday and 7-day clinics"}
         image="/images/service-gp-consult.jpg"
         imageAlt={isZh ? "澳洲家庭医生正在问诊" : "Australian GP consulting with a patient"}
       >
         <p className="mt-2 max-w-3xl text-sm text-slate-600 sm:text-base">
           {isZh ? (
             <>
-              <strong>{fmt(total)}</strong> 家诊所的网站注明周六或周日营业：{fmt(gp)} 家 Bulk Billing GP 诊所、
+              <strong>{fmt(total)}</strong> 家诊所的网站注明周六或周日营业：{fmt(gp)} 家 GP 诊所、
               {fmt(ucc)} 家 Medicare 紧急护理诊所{other > 0 ? "，以及 " + fmt(other) + " 家其他诊所" : ""}。其中{" "}
-              {fmt(sevenDay)} 家 7 天营业，{fmt(booking)} 家可直接在线预约。
+              {fmt(sevenDay)} 家 7 天营业，{fmt(booking)} 家可直接在线预约。预约 GP 前请确认自付费用。
             </>
           ) : (
             <>
-              <strong>{fmt(total)}</strong> clinics list Saturday or Sunday hours on their websites: {fmt(gp)} bulk
-              billing GP clinics, {fmt(ucc)} Medicare Urgent Care Clinics
+              <strong>{fmt(total)}</strong> clinics list Saturday or Sunday hours on their websites: {fmt(gp)} GP clinics, {fmt(ucc)} Medicare Urgent Care Clinics
               {other > 0 ? " and " + fmt(other) + " other clinics" : ""}. {fmt(sevenDay)} open 7 days and{" "}
-              {fmt(booking)} take online bookings.
+              {fmt(booking)} take online bookings. Confirm GP fees before booking.
             </>
           )}
         </p>

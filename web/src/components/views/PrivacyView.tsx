@@ -54,6 +54,12 @@ export function PrivacyView({ locale }: { locale: Locale }) {
                 : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile. When opening a clinic, this tab holds the last search and results in memory for one return trip, for up to ten minutes. We do not write your location to browser storage."}
             </li>
             <li>
+              <strong>{isZh ? "诊所收费更新" : "Clinic billing updates"}</strong>{" "}
+              {isZh
+                ? "仅授权工作人员可使用专属链接。收费规则、备注和提交时间存入私有存储，供目录团队核实。审核后仅公开收费信息、审核过的摘要和确认日期。备注和邀请链接不公开，该页面不使用 PostHog。请勿填写患者资料或个人联系方式。"
+                : "Authorised practice staff can use a private invitation. We store the policy, note and submission time privately for review. We publish only reviewed billing information, the approved summary and confirmation dates. Notes and invitation links stay private. The form uses no PostHog analytics. Do not include patient details or personal contact information."}
+            </li>
+            <li>
               <strong>{isZh ? "以往提交的费用反馈" : "Previous fee reports"}</strong>{" "}
               {isZh
                 ? "页面暂时关闭了费用反馈功能。此前提交的信息可能包括诊所 ID、是否全额报销/自付金额、就诊类型（普通成人/优惠卡/儿童）、是否支持中文、可选简短备注及提交时间，目前不会在诊所页面展示。"

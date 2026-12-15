@@ -24,10 +24,10 @@ export async function generateMetadata({
   if (!catMeta) return {};
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb, catMeta.key, 15);
   if (!sub) return {};
-  const catZh = CATEGORY_ZH[category]?.shortLabel || catMeta.shortLabel;
+  const catZh = catMeta.key === "gp" ? "Bulk Billing 与 GP 收费" : CATEGORY_ZH[category]?.shortLabel || catMeta.shortLabel;
   return {
-    title: `${sub.suburb} ${sub.state} ${sub.postcode} ${catZh}（${exact.length + nearby.length} 家官方核验）`,
-    description: `查找 ${sub.suburb} ${sub.state} ${sub.postcode} 本区及 15 公里内官方认证的 ${catZh}，附地址、电话、地图与报销说明。`,
+    title: `${sub.suburb} ${sub.state} ${sub.postcode} ${catZh}（${exact.length + nearby.length} 家诊所）`,
+    description: `查找 ${sub.suburb} ${sub.state} ${sub.postcode} 本区及 15 公里内${catZh}，附地址、电话、地图与报销说明。预约 GP 前请确认自付费用。`,
     alternates: buildZhAlternates(`/${sub.stateSlug}/${sub.suburbSlug}/${category}`),
   };
 }

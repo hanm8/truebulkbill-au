@@ -1,3 +1,6 @@
+import feeSnapshot from "@/data/gp-fees.json";
+import confirmations from "@/data/practice-confirmations.json";
+import {applyGPFees, currentGP, type GPEvidence} from "./gp-fees";
 import clinicsRaw from "@/data/clinics.json";
 import suburbsRaw from "@/data/suburbs.json";
 import statsRaw from "@/data/stats.json";
@@ -18,6 +21,8 @@ export interface Clinic {
     "100_percent_bulk_billing" | "medicare_eligible_confirm_bulk_bill" | "medicare_funded_clinic";
   billingBadge: string;
   billingNote: string;
+  gpEvidence?: GPEvidence;
+  practiceKey?: string;
   address: string;
   suburb: string;
   suburbSlug: string;
@@ -99,10 +104,10 @@ export const CATEGORY_META: Record<
   "bulk-billing-gp": {
     key: "gp",
     slug: "bulk-billing-gp",
-    label: "Bulk Billing GPs",
-    shortLabel: "100% Bulk Billing GP",
+    label: "GP clinics",
+    shortLabel: "GP clinics",
     description:
-      "General practices registered on the Australian Government's official Bulk Billing GP Finder (100% bulk billed eligible Medicare GP consults).",
+      "GP practices from the government finder and clinic websites. Check eligibility, time and fees with your doctor.",
   },
   "urgent-care": {
     key: "urgent-care",
@@ -156,9 +161,11 @@ export const CHINESE_HUB_SUBURBS = [
   { state: "qld", slug: "sunnybank", label: "Sunnybank (QLD 4109)" },
 ];
 
-export const ALL_CLINICS: Clinic[] = clinicsRaw as Clinic[];
-export const ALL_SUBURBS: SuburbSummary[] = suburbsRaw as SuburbSummary[];
-export const DATASET_STATS: DatasetStats = statsRaw as DatasetStats;
+const directory = applyGPFees(clinicsRaw as Clinic[], suburbsRaw as SuburbSummary[], statsRaw as DatasetStats,
+  feeSnapshot as Parameters<typeof applyGPFees>[3], confirmations);
+export const ALL_CLINICS: Clinic[] = directory.clinics;
+export const ALL_SUBURBS: SuburbSummary[] = directory.suburbs;
+export const DATASET_STATS: DatasetStats = directory.stats;
 const POSTCODES_INDEX = postcodesRaw as unknown as Record<string, Area[]>;
 
 const CLINIC_BY_SLUG = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.slug, c]));
@@ -168,11 +175,13 @@ const SUBURB_BY_KEY = new Map<string, SuburbSummary>(
 );
 
 export function getClinicBySlug(slug: string): Clinic | undefined {
-  return CLINIC_BY_SLUG.get(slug);
+  const clinic = CLINIC_BY_SLUG.get(slug);
+  return clinic && currentGP(clinic);
 }
 
 export function getClinicById(id: string): Clinic | undefined {
-  return CLINIC_BY_ID.get(id);
+  const clinic = CLINIC_BY_ID.get(id);
+  return clinic && currentGP(clinic);
 }
 
 export function getSuburb(stateSlug: string, suburbSlug: string): SuburbSummary | undefined {
@@ -210,7 +219,7 @@ export function getClinicsForSuburb(
       c.state === stateCode &&
       c.suburbSlug === suburbSlug.toLowerCase() &&
       (!categoryKey || c.category === categoryKey),
-  ).sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
+  ).map(c => currentGP(c)).sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
 
   if (!sub) {
     return { exact, nearby: [], suburb: undefined };
@@ -223,7 +232,7 @@ export function getClinicsForSuburb(
     if (categoryKey && c.category !== categoryKey) continue;
     const dist = haversineKm(sub.lat, sub.lng, c.lat, c.lng);
     if (dist <= nearbyRadiusKm) {
-      nearby.push({ ...c, distanceKm: Math.round(dist * 10) / 10 });
+      nearby.push({ ...currentGP(c), distanceKm: Math.round(dist * 10) / 10 });
     }
   }
   nearby.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
@@ -343,7 +352,9 @@ export function searchClinics(params: {
 
   let filtered: ClinicWithDistance[] = [];
 
-  for (const c of ALL_CLINICS) {
+  const now = Date.now();
+  for (const listing of ALL_CLINICS) {
+    const c = currentGP(listing, now);
     if (stateCode && c.state !== stateCode) continue;
     if (cat && c.category !== cat && c.categorySlug !== cat) continue;
     if (bulkOnly && c.billingStatus !== "100_percent_bulk_billing") continue;

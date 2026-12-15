@@ -7,10 +7,19 @@ import { CITY_META, CITY_SLUGS, HUB_PAGES, cityPath } from "@/lib/cities";
 import DATASET_STATS from "@/data/stats.json";
 import { localizeStateName, withLocale, type Locale } from "@/lib/i18n";
 
-export function SiteFooter() {
+export function SiteFooter({ counts }: { counts: Record<string, number> }) {
   const pathname = usePathname() || "/";
   const locale: Locale = pathname === "/zh" || pathname.startsWith("/zh/") ? "zh" : "en";
   const isZh = locale === "zh";
+
+  if (pathname === "/practice") {
+    return (
+      <footer className="flex justify-center gap-5 py-6 text-sm text-emerald-900">
+        <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a>
+        <a href="/terms" target="_blank" rel="noreferrer">Terms of use</a>
+      </footer>
+    );
+  }
 
   return (
     <footer lang={isZh ? "zh-Hans-AU" : "en-AU"} className="site-footer">
@@ -23,7 +32,7 @@ export function SiteFooter() {
             <p className="mt-2 text-sm text-slate-600">
               {isZh
                 ? "独立的澳洲诊所查询服务，免费使用，无需注册。诊所信息来自公开名录，实际费用请向诊所确认。"
-                : "An independent Australian clinic directory. Search for free, without an account. Listings come from public sources. Confirm fees with the clinic."}
+                : "An independent Australian clinic directory. Search for free, without an account. Listings combine public sources with updates reviewed by our team. Confirm fees with the clinic."}
             </p>
             <p className="mt-3 text-xs text-slate-500">
               {isZh
@@ -44,7 +53,7 @@ export function SiteFooter() {
                     className="hover:text-emerald-700 hover:underline"
                   >
                     {localizeStateName(st.code, st.name, locale)} (
-                    {DATASET_STATS.byState[st.code as keyof typeof DATASET_STATS.byState] ?? 0})
+                    {counts[st.code] ?? 0})
                   </Link>
                 </li>
               ))}
@@ -182,6 +191,11 @@ export function SiteFooter() {
         </div>
         <p className="mt-3 text-xs leading-relaxed text-slate-600">
           {isZh ? "城区邮编和坐标经本网站汇总和取整，仅供查询。" : "Locality names, postcodes and coordinates are grouped and rounded for search. "}
+          {isZh ? "大墨尔本诊所名录经以下数据筛选和补充 " : "Greater Melbourne listings are filtered and supplemented using "}
+          <a className="underline" href="https://researchdata.edu.au/national-healthdirect-health-facilities/3425583">National HealthDirect Health Facilities</a>
+          {" "}by G. Butcher and N. Mciver, © Commonwealth of Australia (Geoscience Australia) 2025, and{" "}
+          <a className="underline" href="https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/GCCSA/MapServer">ABS ASGS 2021 GCCSA boundaries</a>
+          {" "}under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.{" "}
           Incorporates or developed using{" "}
           <a href="https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf" className="underline">G-NAF</a>
           {" "}© Geoscape Australia licensed by the Commonwealth of Australia under the{" "}

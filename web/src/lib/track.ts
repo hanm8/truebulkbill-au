@@ -33,6 +33,7 @@ export function track(event: Metric, fields: Fields = {}) {
   try {
     if (
       !/^(www\.)?truebulkbill\.com\.au$/.test(location.hostname) ||
+      location.pathname.startsWith("/practice") ||
       navigator.doNotTrack === "1" ||
       ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl) ||
       navigator.webdriver ||

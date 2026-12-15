@@ -24,9 +24,10 @@ export async function generateMetadata({
   if (!catMeta) return {};
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb, catMeta.key, 15);
   if (!sub) return {};
+  const label = catMeta.key === "gp" ? "Bulk billing and GP fees" : catMeta.label;
   return {
-    title: `${catMeta.label} in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length + nearby.length} Clinics)`,
-    description: `Find ${exact.length} ${catMeta.label} in ${sub.suburb} ${sub.state} ${sub.postcode} plus ${nearby.length} verified clinics within 15 km. Official Australian Dept of Health registry.`,
+    title: `${label} in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length + nearby.length} Clinics)`,
+    description: `Find ${exact.length} ${catMeta.key === "gp" ? "GP clinics" : label} in ${sub.suburb} ${sub.state} ${sub.postcode} plus ${nearby.length} clinics within 15 km. Confirm GP fees before booking.`,
     alternates: buildAlternates(`/${sub.stateSlug}/${sub.suburbSlug}/${category}`),
   };
 }

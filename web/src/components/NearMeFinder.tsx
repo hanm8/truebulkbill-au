@@ -43,7 +43,7 @@ const cityPostcodes: Record<string, string> = {
 };
 const categories = [
   ["all", "All clinics", "全部诊所", LayoutGrid],
-  ["gp", "Bulk billing GPs", "全额报销家庭医生", Stethoscope],
+  ["gp", "GP clinics", "家庭医生", Stethoscope],
   ["urgent-care", "Urgent care", "紧急护理 UCC", HeartPulse],
   ["mri-imaging", "MRI scans", "磁共振 MRI", ScanLine],
   ["pet-imaging", "PET scans", "PET 扫描", ScanLine],
@@ -51,7 +51,7 @@ const categories = [
   ["mental-health", "Mental health", "心理健康", Brain],
 ] as const;
 const features = [
-  ["bulkOnly", "100% bulk billing", "仅显示全额报销"],
+  ["bulkOnly", "No listed bulk billing restrictions", "仅看未注明额外限制的全额结算"],
   ["chineseOnly", "Mandarin or Cantonese", "普通话或粤语"],
   ["weekendOnly", "Open weekends", "周末营业"],
   ["onlineBookingOnly", "Online booking", "可在线预约"],
@@ -59,7 +59,7 @@ const features = [
 const defaults = {
   category: "gp",
   state: "",
-  bulkOnly: true,
+  bulkOnly: false,
   chineseOnly: false,
   weekendOnly: false,
   onlineBookingOnly: false,
@@ -394,7 +394,6 @@ export function NearMeFinder({ locale, stats }: Props) {
     setFilters((old) => ({
       ...defaults,
       category: old.category,
-      bulkOnly: old.category === "gp" && old.bulkOnly,
     }));
   };
   const reset = () => {
@@ -627,7 +626,7 @@ export function NearMeFinder({ locale, stats }: Props) {
                     type="radio"
                     name="category"
                     checked={filters.category === key}
-                    onChange={() => change({ category: key, bulkOnly: key === "gp" })}
+                    onChange={() => change({ category: key, bulkOnly: false })}
                   />
                   <Icon size={17} aria-hidden />
                   {t(en, cn)}
@@ -798,8 +797,7 @@ export function NearMeFinder({ locale, stats }: Props) {
                     ([key]) =>
                       key !== "weekendOnly" &&
                       key !== "onlineBookingOnly" &&
-                      filters[key] &&
-                      !(key === "bulkOnly" && filters.category === "gp"),
+                      filters[key],
                   )
                   .map(([key, en, cn]) => (
                     <button key={key} onClick={() => change({ [key]: false })}>

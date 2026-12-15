@@ -32,9 +32,9 @@ export function cityMetadata(slug: string, locale: Locale): Metadata {
     return {
       title:
         city.nameZh +
-        " Bulk Billing 免费家庭医生 (GP)：" +
+        " Bulk Billing 与 GP 收费查询：" +
         fmt(counts.gpCount) +
-        " 家全额报销诊所 (" +
+        " (" +
         DATA_YEAR +
         ")",
       description:
@@ -46,17 +46,17 @@ export function cityMetadata(slug: string, locale: Locale): Metadata {
         CITY_RADIUS_KM +
         " 公里内 " +
         fmt(counts.gpCount) +
-        " 家 Bulk Billing GP、" +
+        " 家 GP 诊所、" +
         fmt(counts.uccCount) +
         " 家 Medicare 紧急护理诊所 (UCC) 与 " +
         fmt(counts.mriCount) +
-        " 个 Medicare MRI 网点。独立免费名录，数据来自澳洲卫生部与 Healthdirect 公开数据集。",
+        " 个 Medicare MRI 网点。GP 预约前请确认自付费用。",
       alternates,
     };
   }
   return {
     title:
-      "Bulk Billing Doctors in " +
+      "Bulk Billing and GP Fees in " +
       city.name +
       " " +
       city.stateCode +
@@ -70,7 +70,7 @@ export function cityMetadata(slug: string, locale: Locale): Metadata {
     description:
       "Compare " +
       fmt(counts.gpCount) +
-      " bulk billing GP clinics, " +
+      " GP clinics, " +
       fmt(counts.uccCount) +
       " Medicare Urgent Care Clinics and " +
       fmt(counts.mriCount) +
@@ -78,7 +78,7 @@ export function cityMetadata(slug: string, locale: Locale): Metadata {
       CITY_RADIUS_KM +
       " km of the " +
       city.name +
-      " CBD. Independent free directory built on public Department of Health & Healthdirect data.",
+      " CBD. Confirm GP fees and Medicare eligibility when booking.",
     alternates,
   };
 }
@@ -132,21 +132,21 @@ export function hubMetadata(key: HubPage["key"], locale: Locale): Metadata {
     case "weekend":
       return zh
         ? {
-            title: "周末营业的 Bulk Billing GP：" + weekend + " 家周六、周日或 7 天营业诊所",
+            title: "周末营业的诊所：" + weekend + " 家周六、周日或 7 天营业诊所",
             description:
               "按州查找 " +
               weekend +
-              " 家官网注明周六或周日营业的 Bulk Billing 诊所，其中 " +
+              " 家官网注明周六或周日营业的诊所，其中 " +
               sevenDay +
               " 家 7 天营业，并附在线预约直达链接。独立免费名录。",
             alternates,
           }
         : {
-            title: "Weekend Bulk Billing GPs: " + weekend + " Clinics Open Saturday, Sunday or 7 Days",
+            title: "Weekend Clinics: " + weekend + " Clinics Open Saturday, Sunday or 7 Days",
             description:
               "Find " +
               weekend +
-              " bulk billing clinics whose websites list Saturday or Sunday hours, including " +
+              " clinics whose websites list Saturday or Sunday hours, including " +
               sevenDay +
               " open 7 days. Grouped by state with direct online booking links. Independent free directory.",
             alternates,
@@ -154,19 +154,19 @@ export function hubMetadata(key: HubPage["key"], locale: Locale): Metadata {
     case "chinese":
       return zh
         ? {
-            title: "澳洲中文 Bulk Billing 家庭医生：" + chinese + " 家说国语 / 粤语的 GP 诊所",
+            title: "澳洲中文服务诊所：" + chinese + " 家注明国语 / 粤语服务的诊所",
             description:
               "按州查找 " +
               chinese +
-              " 家官网注明提供国语或粤语服务的 Bulk Billing 诊所，覆盖墨尔本 Box Hill、Glen Waverley，悉尼 Hurstville、Burwood，布里斯班 Sunnybank 等华人社区。",
+              " 家官网注明提供国语或粤语服务的诊所，覆盖墨尔本 Box Hill、Glen Waverley，悉尼 Hurstville、Burwood，布里斯班 Sunnybank 等华人社区。",
             alternates,
           }
         : {
-            title: "Mandarin & Cantonese Speaking Bulk Billing GPs in Australia (" + chinese + " Clinics)",
+            title: "Clinics Listing Mandarin & Cantonese in Australia (" + chinese + " Clinics)",
             description:
               "Find " +
               chinese +
-              " bulk billing clinics whose websites list Mandarin or Cantonese speaking doctors, grouped by state, with quick links to Box Hill, Glen Waverley, Hurstville, Burwood, Sunnybank and more.",
+              " clinics whose websites list Mandarin or Cantonese speaking doctors, grouped by state, with quick links to Box Hill, Glen Waverley, Hurstville, Burwood, Sunnybank and more.",
             alternates,
           };
     case "guide":

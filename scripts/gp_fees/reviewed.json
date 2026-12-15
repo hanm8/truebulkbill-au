@@ -1,0 +1,59 @@
+{
+  "b825e882ab8afcdc34a2": {
+    "date": "2026-12-15",
+    "url": "https://glenhuntlymedical.com.au/fees/",
+    "billing": "all",
+    "effective": "2026-11-17",
+    "note": "The fees page covers eligible Medicare consultations from 17 Nov 2026. The homepage still says mixed billing. Ask about procedures and vaccines.",
+    "zh": "收费页写明 2026 年 11 月 17 日起，符合条件的 Medicare 持卡人可全额结算，首页仍写混合收费。检查、处置和疫苗可能另收费。",
+    "name": "Glen Huntly Medical",
+    "discrepancy": true
+  },
+  "3ee314ceaca5e3894c03": {
+    "date": "2026-12-15",
+    "url": "https://yourhealthplace.com.au/glen-huntly/fees/",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "healthCare": true,
+    "note": "Under 16s and certain card holders, including DVA Gold. Check the appointment type and time.",
+    "zh": "未满 16 岁儿童、养老金卡、Health Care Card 或 DVA 金卡持有人可能适用。请确认时段和服务。"
+  },
+  "2a1e0c575e7e09a45c56": {
+    "date": "2026-12-15",
+    "url": "https://hughesdalefmc.com.au/appointments/fees",
+    "billing": "conditional",
+    "childUnder": 17,
+    "pension": true,
+    "note": "Children aged 16 or younger with Medicare and eligible concession or pension card holders. Extra items may cost more.",
+    "zh": "持 Medicare 卡的 16 岁及以下儿童以及部分优惠卡或养老金卡持有人可适用。额外项目可能收费。"
+  },
+  "ca816fb4e48888444390": {
+    "date": "2026-12-15",
+    "url": "https://carnegiedoctors.com.au/fees/",
+    "billing": "conditional",
+    "childUnder": 16,
+    "pension": true,
+    "healthCare": true,
+    "dva": true,
+    "weekdaysOnly": true,
+    "selectedDoctors": true,
+    "note": "Selected doctors on weekdays for under 16s and some card holders. Weekends and after hours are privately billed.",
+    "zh": "工作日指定医生可为未满 16 岁儿童及部分持卡人全额结算。周末与非正常时段私人收费。"
+  },
+  "d1f348fed960d43a6b65": {
+    "date": "2026-12-15",
+    "url": "https://www.cmmc1036.com.au/fees/",
+    "billing": "conditional",
+    "childUnder": 16,
+    "note": "Under 16s with Medicare may qualify during ordinary hours. After-hours and public holiday charges apply.",
+    "zh": "持 Medicare 卡的未满 16 岁儿童在普通时段可能适用。非正常时段和公众假期收费。"
+  },
+  "c2ae2e7ad8fa206afbca": {
+    "date": "2026-12-15",
+    "url": "https://carnegiefamilyclinic.com.au/fees/",
+    "billing": "all",
+    "note": "The clinic lists bulk billing for Medicare GP consultations. Check costs for other services.",
+    "zh": "诊所说明持 Medicare 卡的 GP 普通问诊可全额结算。其他服务请确认费用。"
+  }
+}

@@ -26,3 +26,6 @@ data/checkins.json
 data/australian_postcodes_raw.json
 data/federal_*.json
 data/clinic_enrichment.json
+
+# Local public website snapshots, processing logs and review queues
+.fee-audit/

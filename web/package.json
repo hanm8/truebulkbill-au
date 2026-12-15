@@ -7,9 +7,13 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "sync-data": "python3 ../scripts/sync_and_build.py --refresh && cp ../data/{clinics.json,suburbs.json,stats.json,postcodes_index.json} src/data/"
+    "sync-data": "python3 ../scripts/sync_and_build.py --refresh && cp ../data/{clinics.json,suburbs.json,stats.json,postcodes_index.json} src/data/",
+    "audit:melbourne": "python3 ../scripts/audit_gp_fees.py",
+    "practice": "node tools/practices.mjs",
+    "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.0.0",
     "next": "^16.0.0",
