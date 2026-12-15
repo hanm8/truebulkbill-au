@@ -6,7 +6,7 @@ import { CITY_RADIUS_KM, cityPath } from "@/lib/cities";
 import { fmt, getCityData, type CityData } from "@/lib/seo-data";
 import { hubPath } from "@/lib/seo-meta";
 import { breadcrumbLd, clinicListLd, faqLd, ldGraph, type Faq } from "@/lib/jsonld";
-import { ClinicCard } from "@/components/ClinicCard";
+import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
 import {
   Crumbs,
@@ -31,11 +31,11 @@ function buildCityFaqs(data: CityData, locale: Locale): Faq[] {
     const N = city.nameZh;
     if (counts.gpCount > 0)
       faqs.push({
-        q: N + "有多少家 Bulk Billing 全额报销的家庭医生 (GP) 诊所？",
+        q: N + "有多少家 GP 诊所？",
         a:
           "TrueBulkBill AU 收录了" + N + " CBD 周边 " + R + " 公里内 " + fmt(counts.gpCount) +
-          " 家列入澳洲政府公开 Bulk Billing GP 名单的诊所（数据同步于 " + date +
-          "）。Bulk Billing 仅适用于符合 Medicare 条件的服务，预约时请向前台确认。",
+          " 家 GP 诊所（数据更新于 " + date +
+          "）。收费取决于诊所、医生和服务，预约时请向前台确认。",
       });
     if (counts.uccCount > 0)
       faqs.push({
@@ -46,14 +46,14 @@ function buildCityFaqs(data: CityData, locale: Locale): Faq[] {
       });
     if (counts.weekendCount > 0)
       faqs.push({
-        q: N + "哪些 Bulk Billing 诊所周末营业？",
+        q: N + "哪些诊所周末营业？",
         a:
           "本名录收录的 " + fmt(counts.total) + " 家" + N + "诊所中，有 " + fmt(counts.weekendCount) +
           " 家在自己的网站上列出了周六或周日的营业时间。营业时间可能变动，出发前请先向诊所确认。",
       });
     if (counts.chineseCount > 0)
       faqs.push({
-        q: N + "有说国语或粤语的 Bulk Billing GP 吗？",
+        q: N + "有说国语或粤语的 GP 吗？",
         a:
           "本名录中有 " + fmt(counts.chineseCount) + " 家" + N +
           "诊所的网站注明提供国语或粤语服务。医生排班每天不同，预约时请说明需要中文医生。",
@@ -67,19 +67,19 @@ function buildCityFaqs(data: CityData, locale: Locale): Faq[] {
       });
     faqs.push({
       q: "TrueBulkBill AU 是政府网站吗？",
-      a: "不是。TrueBulkBill AU 是独立的免费诊所名录，数据来自澳洲联邦卫生部与 Healthdirect 的公开数据集，与 Medicare、Services Australia 及澳洲政府均无隶属关系。",
+      a: "不是。TrueBulkBill AU 是独立的诊所名录，与 Medicare、Services Australia 及澳洲政府均无隶属关系。",
     });
     return faqs;
   }
   const N = city.name;
   if (counts.gpCount > 0)
     faqs.push({
-      q: "How many bulk billing GPs are there in " + N + "?",
+      q: "How many GP clinics are listed in " + N + "?",
       a:
         "TrueBulkBill AU lists " + fmt(counts.gpCount) + " GP " + (counts.gpCount === 1 ? "clinic" : "clinics") +
         " within " + R + " km of the " + N +
-        " CBD that appear on the Australian Government's public bulk billing GP listing (data synced " + date +
-        "). Bulk billing applies to eligible Medicare services, so confirm with reception when you book.",
+        " CBD (data updated " + date +
+        "). Fees depend on the practice, doctor and service. Confirm out-of-pocket costs when booking.",
     });
   if (counts.uccCount > 0)
     faqs.push({
@@ -91,14 +91,14 @@ function buildCityFaqs(data: CityData, locale: Locale): Faq[] {
     });
   if (counts.weekendCount > 0)
     faqs.push({
-      q: "Which bulk billing clinics in " + N + " open on weekends?",
+      q: "Which clinics in " + N + " open on weekends?",
       a:
         fmt(counts.weekendCount) + " of the " + fmt(counts.total) + " " + N +
         " clinics in this directory list Saturday or Sunday hours on their own websites. Hours change, so check with the clinic before you travel.",
     });
   if (counts.chineseCount > 0)
     faqs.push({
-      q: "Are there Mandarin or Cantonese speaking bulk billing GPs in " + N + "?",
+      q: "Are there Mandarin or Cantonese speaking GPs in " + N + "?",
       a:
         fmt(counts.chineseCount) + " " + N + " clinic " + (counts.chineseCount === 1 ? "website" : "websites") +
         " in this directory " + (counts.chineseCount === 1 ? "lists" : "list") +
@@ -114,7 +114,7 @@ function buildCityFaqs(data: CityData, locale: Locale): Faq[] {
     });
   faqs.push({
     q: "Is TrueBulkBill AU a government website?",
-    a: "No. TrueBulkBill AU is an independent free directory sourced from public Australian Department of Health & Healthdirect datasets. It is not affiliated with Medicare, Services Australia or the Australian Government.",
+    a: "No. TrueBulkBill AU is an independent clinic directory. It is not affiliated with Medicare, Services Australia or the Australian Government.",
   });
   return faqs;
 }
@@ -133,7 +133,7 @@ export function CityView({ citySlug, locale }: { citySlug: string; locale: Local
   const nearest = data.clinics.slice(0, NEAREST_LIMIT);
   const topSuburbs = suburbs.slice(0, SUBURB_LIMIT);
   const faqs = buildCityFaqs(data, locale);
-  const crumbName = isZh ? N + " Bulk Billing GP" : "Bulk billing doctors in " + N;
+  const crumbName = isZh ? N + " GP" : "GPs in " + N;
   const listName = isZh ? "离" + N + " CBD 最近的诊所" : "Clinics closest to the " + N + " CBD";
 
   const jsonLd = ldGraph(
@@ -197,13 +197,13 @@ export function CityView({ citySlug, locale }: { citySlug: string; locale: Local
           city.stateCode +
           " · " +
           (isZh
-            ? "数据源自澳洲卫生部公开名录（" + DATASET_STATS.dataDate + "）"
-            : "Sourced from Dept of Health Public Data (" + DATASET_STATS.dataDate + ")")
+            ? "诊所名录（" + DATASET_STATS.dataDate + "）"
+            : "Clinic directory (" + DATASET_STATS.dataDate + ")")
         }
         title={
           isZh
-            ? N + " (" + city.name + ") Bulk Billing 免费家庭医生 (GP) 与诊所"
-            : "Bulk billing doctors and GPs in " + N
+            ? N + " (" + city.name + ") GP 与诊所收费信息"
+            : "GPs and clinics in " + N
         }
         image="/images/hero-au-clinic.jpg"
         imageAlt={isZh ? N + "的澳洲社区诊所" : "Australian medical clinic serving " + N}
@@ -212,23 +212,22 @@ export function CityView({ citySlug, locale }: { citySlug: string; locale: Local
           {isZh ? (
             <>
               本页收录{N} CBD 周边 {R} 公里内的 <strong>{fmt(counts.total)}</strong> 家诊所：{" "}
-              <strong>{fmt(counts.gpCount)}</strong> 家列入公开 Bulk Billing 名单的 GP 诊所、
+              <strong>{fmt(counts.gpCount)}</strong> 家 GP 诊所、
               {fmt(counts.uccCount)} 家 Medicare 紧急护理诊所 (UCC)，以及 {fmt(counts.mriCount)} 个 Medicare 认可的
-              MRI 网点，分布在 {fmt(suburbs.length)} 个城区。
+              MRI 网点，分布在 {fmt(suburbs.length)} 个城区。GP 预约前请确认自付费用。
             </>
           ) : (
             <>
               This page covers <strong>{fmt(counts.total)}</strong> clinics within {R} km of the {N} CBD:{" "}
-              <strong>{fmt(counts.gpCount)}</strong> GP {counts.gpCount === 1 ? "clinic" : "clinics"} listed as fully
-              bulk billing, {fmt(counts.uccCount)} Medicare Urgent Care{" "}
+              <strong>{fmt(counts.gpCount)}</strong> GP {counts.gpCount === 1 ? "clinic" : "clinics"}, {fmt(counts.uccCount)} Medicare Urgent Care{" "}
               {counts.uccCount === 1 ? "Clinic" : "Clinics"} and {fmt(counts.mriCount)} Medicare-eligible MRI{" "}
-              {counts.mriCount === 1 ? "site" : "sites"}, across {fmt(suburbs.length)} suburbs.
+              {counts.mriCount === 1 ? "site" : "sites"}, across {fmt(suburbs.length)} suburbs. Confirm GP fees before booking.
             </>
           )}
         </p>
         <StatTiles
           tiles={[
-            { value: counts.gpCount, label: isZh ? "Bulk Billing GP 诊所" : "Bulk billing GPs", tone: "emerald" },
+            { value: counts.gpCount, label: isZh ? "GP 诊所" : "Listed GPs", tone: "emerald" },
             { value: counts.uccCount, label: isZh ? "紧急护理诊所 (UCC)" : "Urgent Care Clinics", tone: "sky" },
             { value: counts.mriCount, label: isZh ? "Medicare MRI 网点" : "Medicare MRI sites", tone: "violet" },
             { value: counts.weekendCount, label: isZh ? "周末营业" : "Open weekends", tone: "sky" },
@@ -287,7 +286,7 @@ export function CityView({ citySlug, locale }: { citySlug: string; locale: Local
         </p>
         <div className="mt-4 grid gap-3.5">
           {nearest.map((c) => (
-            <ClinicCard key={c.id} clinic={c} locale={locale} />
+            <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
           ))}
         </div>
       </section>

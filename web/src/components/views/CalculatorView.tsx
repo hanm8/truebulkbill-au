@@ -22,12 +22,12 @@ export function CalculatorView({ locale }: { locale: Locale }) {
             {isZh ? "Medicare · 费用估算" : "Medicare · Fee estimate"}
           </span>
           <h1 className="hero-title font-extrabold text-slate-900">
-            {isZh ? "2026 澳洲 Medicare 报销与 GP 自付差价计算器" : "Medicare gap fee calculator"}
+            {isZh ? "Medicare 自付差额计算器" : "Medicare gap fee calculator"}
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-600 sm:text-base">
             {isZh
-              ? "对比私立/混合收费诊所标价与澳洲官方 MBS 报销额度，一键算出每次自付 Gap 以及改去 100% Bulk Billing 诊所后全家一年能省多少钱。"
-              : "Compare private/mixed billing GP charges against official MBS Medicare rebates and estimate your annual household savings by switching to a $0 gap 100% Bulk Billing clinic."}
+              ? "有诊所报价时，可在这里算出自付差额。还没有报价，请先询问诊所本次问诊能否免自付。"
+              : "Use a quote from your clinic to estimate your out-of-pocket cost. If you don’t have a quote, ask whether the doctor can bulk bill your visit."}
           </p>
         </div>
         <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 lg:block">

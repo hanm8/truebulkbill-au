@@ -88,6 +88,11 @@ export function TermsView({ locale }: { locale: Locale }) {
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
               {isZh
+                ? "网站会独立核对政府名录和诊所网站。只有诊所授权人员提交并经我们核实后，才标注「诊所官方确认」。标记自提交起最长有效 90 天，仅表示诊所确认所列政策，不代表政府认证。不同医生、时段或服务的实际收费可能不同。"
+                : "We independently compare government listings with clinic websites. The dated Official clinic update label means an authorised practice representative submitted the policy and we reviewed it. It lasts up to 90 days after submission and implies no government endorsement. Fees can vary by doctor, time or service."}
+            </li>
+            <li>
+              {isZh
                 ? "基础诊所列表同步自澳洲卫生部及 Healthdirect 公开数据集（最近同步日期见各页面标注），可能存在上游数据延迟、地址/坐标偏差或已停业诊所尚未移除的情况。"
                 : "Core clinic listings are compiled from public Australian Department of Health and Healthdirect datasets (sync date shown on site). Upstream records may lag behind clinic closures, relocations, or policy changes."}
             </li>
@@ -121,7 +126,7 @@ export function TermsView({ locale }: { locale: Locale }) {
           </h2>
           <p>
             {isZh
-              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。如果您是诊所负责人或患者，发现页面信息有误，欢迎通过诊所页的费用核验功能反馈，并在上游 Healthdirect / NHSD 档案同步更正。"
+              ? "点击诊所官网、HotDoc、HealthEngine 或 Google Maps 将离开本站，第三方网站的内容与隐私政策由其自行负责。诊所可通过专属邀请更新收费信息，也请同步更正 Healthdirect / NHSD 档案。"
               : "Links to clinic websites, HotDoc, HealthEngine, AutoMed, and Google Maps lead to independent third-party sites whose content and privacy practices we do not control. Clinics wishing to update their primary listing should also update their official Healthdirect / NHSD profile so upstream public records stay accurate."}
           </p>
         </section>

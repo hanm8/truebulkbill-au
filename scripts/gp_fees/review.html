@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>大墨尔本 GP 收费核对 · TrueBulkBill AU</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#173b33;background:#f3f6f3;--line:#d8e3dc;--brand:#075944;--dim:#526b62}
+body,h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit;min-width:0}button,select,summary{cursor:pointer}
+button,a,select,input{touch-action:manipulation}button{border:0;background:none;font-weight:600;min-height:44px}
+button:hover{background:#f0f8f4}a{color:#066654;font-weight:590;text-underline-offset:3px}
+:focus-visible{outline:3px solid #d28c21;outline-offset:2px}
+main,header>div{width:min(1220px,94%);margin:auto}
+header{background:#0b3f35;color:#fff}
+header>div,.brand,.tools,.pagebar,footer,.scope,nav,.sources,.active{display:flex;align-items:center;gap:12px}
+header>div,.pagebar,footer{justify-content:space-between}
+header>div{padding:21px 0}
+.brand{font-size:.88rem;color:#c8ead9;font-weight:530;gap:10px;margin-bottom:.3rem}
+.word{font-size:1rem;font-weight:710;letter-spacing:-.03em;color:white}
+.word b{font-size:11px;background:#cef1de;color:#0c4434;padding:2px 4px;border-radius:4px;letter-spacing:0}
+h1{font-size:clamp(1.4rem,2.6vw,2rem);font-weight:650;letter-spacing:-.02em}
+#export{color:#0a4938;background:#ecfff4;padding:.55rem 1rem;border-radius:10px;white-space:nowrap}
+#export:disabled{opacity:.48;cursor:default}
+main{padding:18px 0 48px}
+.panel,.list{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 5px #16493703}
+.panel{padding:12px 18px 17px}
+.scope{gap:7px;border-bottom:1px solid var(--line);padding-bottom:.75rem;flex-wrap:wrap}
+.scope button{flex:1;display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:.6rem .9rem;border-radius:10px;white-space:nowrap;color:#416358}
+.scope strong{font-size:1.23rem;font-weight:690;font-variant-numeric:tabular-nums}
+.scope button[aria-pressed=true]{background:var(--brand);color:white}
+.tools{padding-top:13px;display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr auto;align-items:end;gap:12px}
+label small,.table-head{font-weight:600;color:#4b645c;font-size:.82rem}
+label{display:grid;gap:.26rem;min-width:0}
+select,input{background:#fff;border:1px solid #bdcfc7;border-radius:9px;height:44px;padding:.4rem .65rem;max-width:100%;width:100%;font-size:.97rem}
+button.reset{color:var(--brand);border:1px solid var(--line);padding:0 .9rem;border-radius:10px}
+.active{gap:7px;flex-wrap:wrap}
+.active:not(:empty){margin-top:12px}
+.active button{display:flex;gap:7px;align-items:center;border-radius:16px;padding:.2rem .7rem;background:#e9f6ee;font-size:.88rem;min-height:34px;max-width:100%;overflow-wrap:anywhere}
+.pagebar{padding:13px 0;gap:.6rem;flex-wrap:wrap}
+.pagebar h2{font-size:1.03rem;display:inline-block}
+.pagebar p{color:var(--dim);font-size:.85rem}
+.pagebar select{width:auto;background:transparent;height:40px;font-size:.9rem}
+#total{font-size:1.24rem}
+.row{display:grid;grid-template-columns:1.26fr 1.18fr 1.03fr .8fr;gap:20px;align-items:start;padding:17px 20px;border-top:1px solid #e3ebe6}
+.row>div{min-width:0;overflow-wrap:anywhere}
+.table-head{padding:10px 20px;background:#e8f0eb;border-radius:15px 15px 0 0;border:0}
+h3{font-size:1.055rem;line-height:1.32;margin-bottom:5px;letter-spacing:-.01em;color:#142f2a}
+.row p{font-size:.88rem;color:#455f56;margin-top:.3rem;line-height:1.54}
+.row .place{font-weight:650;color:var(--brand);font-size:.93rem}
+.row .note{color:#28493e}
+.row .rule{display:flex;gap:.45rem;align-items:flex-start}
+.rule svg{width:16px;height:16px;flex:none;margin-top:.15em;stroke:#21634e;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.row .rule.paid,.rule.paid svg{color:#8c461b;stroke:#8c461b}
+.row .muted{color:#536d64;font-size:.825rem}
+.badge{font-size:.8rem;font-weight:600;line-height:1.5;display:inline-flex;align-items:center;gap:.4rem;color:#4d625b;background:#eef2f0;border-radius:6px;padding:.17rem .46rem;margin:0 5px 3px 0}
+.general,.extra{color:#09563f;background:#e2f5e8}
+.review,.conditional{color:#7d460e;background:#fff0d7}
+.private{color:#8d3832;background:#ffebe9}
+.official{color:#fff;background:#056047}
+.sources{gap:.25rem .9rem;flex-wrap:wrap;align-self:start;font-size:.89rem}
+.sources a{display:inline-flex;padding:.28rem 0}
+.sources a::after{content:"↗";margin-left:.24rem;font-size:.8rem}
+footer{padding:12px 0;color:var(--dim);font-size:.9rem}
+nav button{border:1px solid #c3d4cc;border-radius:9px;padding:0 .8rem;background:white}
+nav button:disabled{opacity:.52;cursor:default}
+details{border-top:1px solid var(--line);padding:12px 0;font-size:.9rem;color:#415d53}
+details p{margin:.6rem 0 0;max-width:96ch}summary{font-weight:600}
+.empty{text-align:center;padding:36px 10px}
+.empty p{margin:.6rem auto 1rem;max-width:32em;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:900px){
+.scope button{padding:.38rem .55rem;gap:4px;font-size:.9rem}
+.scope strong{font-size:1.02rem}
+.tools{grid-template-columns:1fr 1fr}
+.tools label:first-child{grid-column:1/-1}
+.row{grid-template-columns:1fr 1fr;gap:.8rem 1.2rem}
+.table-head{display:none}.row:first-child{border:0}
+.sources a{min-height:40px;align-items:center}
+}
+@media(max-width:580px){
+:root{font-size:14px}
+main,header>div{width:calc(100% - 24px)}
+header>div{padding:14px 0;gap:7px}
+.brand{display:grid;gap:2px;font-size:.8rem}
+#export{font-size:.88rem;padding:.46rem .66rem}
+main{padding-top:10px}
+.panel{padding:9px 10px 11px;border-radius:13px}
+.scope{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding-bottom:.6rem}
+.scope button{grid-column:span 2;background:#f0f5f2;justify-content:space-evenly;min-height:40px}
+.scope button:nth-child(n+4){grid-column:span 3}
+.tools{gap:7px 8px;padding-top:.6rem}label{gap:2px}
+input{font-size:16px}input,select{padding:.35rem .54rem;height:42px}
+.pagebar{padding:9px 2px}
+.pagebar p{display:none}
+.pagebar select{max-width:47%;font-size:.86rem}
+.row{grid-template-columns:1fr;padding:15px;gap:.55rem}
+.row p{margin-top:.16rem}
+.row h3{font-size:1.15rem}
+.row .sources{gap:.35rem 1.3rem;font-size:.94rem}
+.sources a{min-height:38px}
+footer,nav{gap:6px}
+footer{flex-wrap:wrap}
+nav button{padding:0 .6rem}
+}
+</style>
+</head>
+<body>
+<header><div>
+  <div><p class="brand"><span class="word">TrueBulkBill <b>AU</b></span><span id="asof"></span></p>
+    <h1>大墨尔本 GP 收费核对</h1></div>
+  <button id="export" type="button">↓ 导出 CSV</button>
+</div></header>
+<main>
+  <section aria-label="搜索与筛选" class="panel">
+    <div class="scope" aria-label="收录范围" role="group"></div>
+    <div class="tools">
+      <label><small>搜索诊所、城区或邮编</small><input type="search" id="q" placeholder="例如 3163 或 Glen Huntly" autocomplete="off"></label>
+      <label><small>收费方式</small><select id="billing">
+        <option value="">全部收费</option><option value="general">列出全额结算</option><option value="conditional">附加条件</option>
+        <option value="review">需先确认</option><option value="private">私人收费</option><option value="unknown">尚无结论</option></select></label>
+      <label><small>信息来源</small><select id="source">
+        <option value="">全部来源</option><option value="government">政府名录</option><option value="matched">政府与官网一致</option>
+        <option value="site">有收费来源链接</option><option value="manual">已人工核对</option><option value="booking">有 HotDoc 链接</option></select></label>
+      <label><small>采集与核查</small><select id="work">
+        <option value="">全部进度</option><option value="missing">缺少官网</option><option value="failed">官网未能读取</option>
+        <option value="read">已读取官网</option><option value="recheck">收费待复核</option><option value="duplicate">疑似重复</option>
+        <option value="stale">收费资料过期</option></select></label>
+      <button class="reset" id="reset" type="button">全部重置</button>
+    </div>
+    <div class="active"></div>
+  </section>
+  <div class="pagebar"><div>
+    <h2 aria-live="polite"><span id="total"></span> 条记录</h2>
+    <p>候选记录可能重复。人工核对与诊所确认分开统计。</p></div>
+    <select id="sort" aria-label="排序方式"><option value="priority">新增与已收录优先</option><option value="area">按城区与邮编</option>
+      <option value="name">按诊所名称</option><option value="review">待复核优先</option></select></div>
+  <section class="list" aria-label="收费核对结果">
+    <div class="row table-head" aria-hidden="true"><div>诊所与地址</div><div>收费政策</div><div>数据与核查</div><div>查看原始资料</div></div>
+    <div id="rows"></div>
+  </section>
+  <footer><span id="showing"></span><nav aria-label="翻页"><button id="prev">上一页</button><span id="pages"></span><button id="next">下一页</button></nav></footer>
+  <details><summary>数据来源与核查口径</summary><p id="about"></p>
+  <p>“已收录”指当前版本的网站数据，未上线的预览也计入。新增指政府 GP 全额结算名录以外补入的诊所。“诊所确认”要求诊所提交、通过审核且在有效期内。诊所官网、政府收录和人工核对均不能代替诊所确认。</p>
+  <p>有 HotDoc 链接不代表已核实收费。仅列出有依据的免自付条件和例外。未匹配到诊所不代表当地没有 GP。完整名单请参阅 <a href="https://www.health.gov.au/bulk-billing" target="_blank" rel="noreferrer">澳洲卫生部 GP 名录</a>。候选位置来自 Geoscience Australia National HealthDirect Health Facilities 和 ABS 大墨尔本范围资料。</p></details>
+</main>
+<script type="application/json" id="audit">__AUDIT_JSON__</script>
+<script>
+"use strict";
+/*__FILTERS__*/
+const $=id=>document.getElementById(id);
+const {date,rows:raw}=JSON.parse($("audit").textContent);
+const all=raw.map(r=>decorate(r));
+const fmt=n=>n.toLocaleString("en-AU");
+const statusNames={government_only:"列入政府全额结算名录",consistent:"政府与官网一致",all:"全额结算",clinic_only:"官网列出全额结算",conditional:"有条件全额结算",review:"需先确认",private:"私人收费",unknown:"尚无结论"};
+const scopeNames={all:"全部",listed:"已收录",unlisted:"候选",extra:"补充收录",official:"诊所确认"};
+const filters=["q","billing","source","work"];
+let selected="all",page=0,results=[];
+const perPage=20;
+function make(tag,txt,style) {
+  const el=document.createElement(tag);
+  if(txt!=null) el.textContent=txt;
+  if(style)el.className=style;
+  return el;
+}
+function button(title,fn,style) {
+  const el=make("button",title,style);
+  el.type="button";el.onclick=fn;
+  return el;
+}
+function link(group,url,title) {
+  if(!url)return;
+  const el=make("a",title);
+  el.href=url;el.target="_blank";el.rel="noopener noreferrer";
+  group.append(el);
+}
+function policy(r) {
+  if(r.approved)return r.confirmation.summaryZh || r.confirmation.summary || "按诊所确认的适用条件核对本次预约。";
+  if(r.outdated)return "页面核对已超过 45 天，请重新确认。";
+  return r.policy || ({
+    review:"收费条件不清或来源有出入，请核对预约类型。",
+    government_only:"以政府名录为依据，具体自付额仍需确认。",
+    consistent:"政府名录与诊所公开收费说明相符。",
+    conditional:"请核对适用人群、医生和时段。",
+    unknown:"暂无足够依据判断收费。",
+    private:"核对诊所收费与 Medicare 报销额。"
+  })[r.status] || "请核对费用。";
+}
+const ruleIcons={
+  age:"M8 3a4 4 0 1 0 .01 0M2 21v-2a6 5 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M18 14q4 1 4 6",
+  time:"M12 2a10 10 0 1 0 .01 0M12 7v5l3 2",
+  card:"M2 5h20v14H2zM6 9h4v3H6zm7 0h5m-5 4h5M6 16h4",
+  doctor:"M5 3H3v6a5 5 0 0 0 10 0V3h-2M8 14v2a5.5 5.5 0 0 0 11 0v-3m0-5a2.5 2.5 0 1 0 .01 0",
+  phone:"M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 3-4 2Q5 18 3 6q0-3 2-3",
+  paid:"M12 3 2 21h20ZM12 9v5m0 3v.3",
+  check:"M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1"
+};
+function ruleRow(item) {
+  const line=make("p",null,"note rule"+(item.kind==="paid"?" paid":""));
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",ruleIcons[item.kind] || ruleIcons.check);
+  svg.append(path);line.append(svg,make("span",item.zh));
+  return line;
+}
+function renderRow(r) {
+  const row=make("article",null,"row");
+  const info=make("div"),fees=make("div"),checks=make("div"),links=make("div",null,"sources");
+  info.append(make("h3",r.name),make("p",r.area+" "+r.pc,"place"),make("p",r.address,"muted"));
+  fees.append(make("span",statusNames[r.status] || "待确认","badge "+r.billing));
+  if (!r.approved && !r.outdated && r.rules?.length) fees.append(...r.rules.map(ruleRow));
+  else fees.append(make("p",policy(r),"note"));
+  if (r.approved)fees.append(make("p","诊所确认 · "+r.confirmation.confirmedAt.slice(0,10),"muted"));
+  else if(r.checked)fees.append(make("p","收费页核对 · "+r.checked,"muted"));
+  checks.append(make("span",r.extra?"补充收录":r.visible?"已收录":"候选","badge"+(r.extra?" extra":"")));
+  if(r.approved)checks.append(make("span","诊所确认","badge official"));
+  if(r.manual)checks.append(make("span","人工核对","badge"));
+  if(r.duplicate)checks.append(make("span","疑似重复","badge review"));
+  const fetch=r.fetch==="read"?"官网已读":r.fetch==="no_site"?"缺少官网":"未能自动读取";
+  checks.append(make("p",(r.gov?"政府有记录":"政府名录未匹配")+" · "+fetch));
+  if(r.booking)checks.append(make("p",r.bookingPolicy==="unknown"?"HotDoc 收费未核实":"HotDoc 有收费信号","muted"));
+  if(!["read","no_site"].includes(r.fetch))checks.append(make("p",r.fetch,"muted"));
+  link(links,r.fee,"收费来源");
+  if(r.web!==r.fee)link(links,r.web,"官网");
+  link(links,r.booking,"HotDoc");
+  if(!links.children.length)links.append(make("span","暂无可核对链接","muted"));
+  row.append(info,fees,checks,links);
+  return row;
+}
+function showPage() {
+  const n=results.length, start=page*perPage, count=Math.ceil(n/perPage);
+  $("total").textContent=fmt(n);
+  $("export").disabled=!n;
+  $("rows").replaceChildren(...results.slice(start,start+perPage).map(renderRow));
+  document.querySelector(".table-head").hidden=!n;
+  if(!n) {
+    const box=make("div",null,"empty");
+    const officialOnly=selected==="official";
+    box.append(make("h3",officialOnly?"目前没有符合条件的诊所确认":"未找到匹配记录"),
+      make("p",officialOnly?"只有诊所提交且仍在有效期内的审核结果才算确认。可保留当前搜索查看其他来源。":"可单独移除上面的筛选条件，或重置全部条件。"),
+      button(officialOnly?"保留筛选，查看全部来源":"清除全部筛选",officialOnly?()=>choose("all"):reset,"reset"));
+    $("rows").append(box);
+  }
+  $("showing").textContent=n?"显示 "+fmt(start+1)+"–"+fmt(Math.min(n,start+perPage))+" 条":"";
+  $("pages").textContent=count?String(page+1)+" / "+count:"";
+  $("prev").disabled=page===0;
+  $("next").disabled=page+1>=count;
+  document.querySelector("footer nav").hidden=count<=1;
+}
+function refresh() {
+  page=0;
+  const f=Object.fromEntries(filters.map(k=>[k,$(k).value.trim()]));
+  const base=subset(all,f);
+  for(const [key,scope] of Object.entries(tabs)) {
+    scope.querySelector("strong").textContent=fmt(scopeRows(base,key).length);
+    scope.setAttribute("aria-pressed",String(selected===key));
+  }
+  const active=document.querySelector(".active");
+  active.replaceChildren();
+  for(const key of filters) if(f[key]){
+    const label=key==="q"?f[key]:$(key).selectedOptions[0].textContent;
+    const btn=button(label+" ×",()=>{$(key).value="";refresh();$(key).focus()});
+    btn.setAttribute("aria-label","移除 "+label);
+    active.append(btn);
+  }
+  results=scopeRows(base,selected).slice();
+  const sort=$("sort").value;
+  results.sort((a,b)=>{
+    if(sort==="priority") {
+      const order=Number(b.extra)-Number(a.extra)||Number(b.visible)-Number(a.visible)||Number(b.manual)-Number(a.manual);
+      if(order)return order;
+    }
+    if(sort==="area")return a.area.localeCompare(b.area,"en-AU")||a.pc.localeCompare(b.pc)||a.name.localeCompare(b.name,"en-AU");
+    if(sort==="review"&&a.billing!==b.billing)return Number(b.billing==="review")-Number(a.billing==="review")||a.billing.localeCompare(b.billing);
+    return a.name.localeCompare(b.name,"en-AU");
+  });
+  showPage();
+}
+function choose(key){selected=key;refresh()}
+const tabs={};
+for(const [key,label] of Object.entries(scopeNames)){
+  const tab=button(label,()=>choose(key));
+  tab.append(make("strong",""));
+  tabs[key]=tab;
+  document.querySelector(".scope").append(tab);
+}
+function reset() {
+  for(const key of filters)$(key).value="";
+  $("sort").value="priority";
+  choose("all");
+}
+$("reset").onclick=reset;
+$("q").oninput=refresh;
+for(const id of ["billing","source","work","sort"])$(id).onchange=refresh;
+function paginate(step){
+  page+=step;showPage();
+  document.querySelector(".pagebar").scrollIntoView({block:"start"});
+}
+$("prev").onclick=()=>paginate(-1);
+$("next").onclick=()=>paginate(1);
+$("asof").textContent="政府名录 "+date+" · 内部核对";
+$("about").textContent="本次共有 "+fmt(all.length)+" 条记录。自动读取 "+all.filter(r=>r.fetch==="read").length+" 个官网，有 HotDoc 链接 "+all.filter(r=>r.booking).length+" 条，获得有效 HotDoc 收费信号 "+all.filter(r=>r.bookingPolicy!=="unknown").length+" 条。";
+$("export").onclick=()=>{
+  if(!results.length)return;
+  const yes=x=>x?"是":"否";
+  const lines=[["名录日期","诊所","城区","邮编","地址","已收录","补充收录","收费分类","政策摘要","政府名录","人工核对","诊所确认","核对日期","官网","收费来源","HotDoc","HotDoc 收费信号","采集状态","疑似重复"],
+    ...results.map(r=>[date,r.name,r.area,r.pc,r.address,yes(r.visible),yes(r.extra),statusNames[r.status],policy(r),yes(r.gov),yes(r.manual),yes(r.approved),r.approved?r.confirmation.confirmedAt:r.checked,r.web,r.fee,r.booking,r.bookingPolicy,r.fetch,yes(r.duplicate)])];
+  const csv=lines.map(row=>row.map(quoteCsv).join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8;"}));
+  const a=make("a");a.href=url;a.download="melbourne-gp-"+date+"-"+results.length+".csv";
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+reset();
+</script>
+</body>
+</html>

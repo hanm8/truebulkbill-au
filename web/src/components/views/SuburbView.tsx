@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb } from "@/lib/clinics";
 import { CATEGORY_ZH, SITE_URL, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
-import { ClinicCard } from "@/components/ClinicCard";
+import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
 import { ShareSuburbCard } from "@/components/ShareSuburbCard";
 
@@ -42,8 +42,8 @@ export function SuburbView({
       {
         "@type": "ItemList",
         name: isZh
-          ? `${sub.suburb} ${sub.state} ${sub.postcode} Bulk Billing 免费 GP 与诊所`
-          : `Bulk Billing Clinics in ${sub.suburb} ${sub.state} ${sub.postcode}`,
+          ? `${sub.suburb} ${sub.state} ${sub.postcode} GP 与诊所收费信息`
+          : `GPs and clinics in ${sub.suburb} ${sub.state} ${sub.postcode}`,
         numberOfItems: exact.length,
         itemListElement: exact.slice(0, 15).map((c, idx) => ({
           "@type": "ListItem",
@@ -84,13 +84,20 @@ export function SuburbView({
       <header className="local-heading">
         <p>{sub.state} {sub.postcode} · {isZh ? "更新于 " : "Updated "}{DATASET_STATS.dataDate}</p>
         <h1 className="hero-title">
-          {isZh ? `${sub.suburb} 全额报销 GP 与诊所` : `Bulk billing GPs & clinics in ${sub.suburb}`}
+          {isZh ? `${sub.suburb} GP 与诊所收费信息` : `GPs & clinics in ${sub.suburb}`}
         </h1>
         <div className="local-types" aria-label={isZh ? "按服务类型查找" : "Filter by type of care"}>
           {Object.values(CATEGORY_META).map(cat => {
             const count = exact.filter(c => c.category === cat.key).length;
+            if (cat.key === "gp") {
+              return (
+                <Link key={cat.slug} href={withLocale(locale, "/" + sub.stateSlug + "/" + sub.suburbSlug + "/" + cat.slug)}>
+                  {isZh ? "查找最近的 GP →" : "Find nearest GPs →"}
+                </Link>
+              );
+            }
             if (!count) return null;
-            const short = cat.key === "gp" ? "GP" : cat.key === "mri-imaging" ? "MRI" :
+            const short = cat.key === "mri-imaging" ? "MRI" :
               cat.key === "pet-imaging" ? "PET" : cat.key === "urgent-care" ?
                 (isZh ? "紧急护理" : "Urgent care") :
                 (isZh ? CATEGORY_ZH[cat.slug]?.shortLabel || cat.shortLabel : cat.shortLabel);
@@ -119,7 +126,7 @@ export function SuburbView({
         </h2>
         <div className="mt-4 grid gap-3.5">
           {exact.map((c) => (
-            <ClinicCard key={c.id} clinic={c} locale={locale} />
+            <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
           ))}
         </div>
       </section>
@@ -130,8 +137,8 @@ export function SuburbView({
         <section>
           <h2 className="section-title font-bold text-slate-900">
             {isZh
-              ? `${sub.suburb} 周边 10 公里内 Bulk Billing 诊所（${nearby.length} 家）`
-              : `Nearby Bulk Billing Clinics Within 10 km of ${sub.suburb} (${nearby.length})`}
+              ? `${sub.suburb} 周边 10 公里内诊所（${nearby.length} 家）`
+              : `Nearby Clinics Within 10 km of ${sub.suburb} (${nearby.length})`}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             {isZh
@@ -140,7 +147,7 @@ export function SuburbView({
           </p>
           <div className="mt-4 grid gap-3.5">
             {nearby.map((c) => (
-              <ClinicCard key={c.id} clinic={c} locale={locale} />
+              <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
             ))}
           </div>
         </section>

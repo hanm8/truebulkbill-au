@@ -11,59 +11,34 @@ import {
   Building2,
   CircleCheck,
   SlidersHorizontal,
-  ChevronDown,
+  Pencil,
   MapPin,
   X,
-  Stethoscope,
-  HeartPulse,
-  ScanLine,
-  Brain,
-  Flower2,
-  LayoutGrid,
 } from "lucide-react";
 import { ClinicCard } from "./ClinicCard";
+import {
+  ActiveRefinements,
+  activeRefinements,
+  BillingBar,
+  defaults,
+  DistancePicker,
+  finderParams,
+  RefinePanel,
+  updateFilters,
+  VisitPicker,
+} from "./FinderFilters";
+import type { BillingCounts } from "@/lib/gp-fees";
 import { ClinicMap, type MapClinic } from "./ClinicMap";
 import type { ClinicWithDistance, PlaceLabel } from "@/lib/clinics";
-import { localizeStateCapital, type Locale } from "@/lib/i18n";
-import { STATE_META } from "@/lib/states";
+import type { Locale } from "@/lib/i18n";
 
 interface Props {
   locale: Locale;
-  stats: { date: string; count: number; suburbs: number; sites?: number };
+  stats?: { date: string; count: number; suburbs: number; sites?: number };
+  context?: "eligibility" | "comparison" | "area";
+  initial?: { query: string; result: Result; localOnly?: boolean };
 }
-const cityPostcodes: Record<string, string> = {
-  VIC: "3000",
-  NSW: "2000",
-  ACT: "2601",
-  SA: "5000",
-  NT: "0800",
-  WA: "6000",
-  QLD: "4000",
-  TAS: "7000",
-};
-const categories = [
-  ["all", "All clinics", "全部诊所", LayoutGrid],
-  ["gp", "Bulk billing GPs", "全额报销家庭医生", Stethoscope],
-  ["urgent-care", "Urgent care", "紧急护理 UCC", HeartPulse],
-  ["mri-imaging", "MRI scans", "磁共振 MRI", ScanLine],
-  ["pet-imaging", "PET scans", "PET 扫描", ScanLine],
-  ["womens-health", "Women's health", "女性健康", Flower2],
-  ["mental-health", "Mental health", "心理健康", Brain],
-] as const;
-const features = [
-  ["bulkOnly", "100% bulk billing", "仅显示全额报销"],
-  ["chineseOnly", "Mandarin or Cantonese", "普通话或粤语"],
-  ["weekendOnly", "Open weekends", "周末营业"],
-  ["onlineBookingOnly", "Online booking", "可在线预约"],
-] as const;
-const defaults = {
-  category: "gp",
-  state: "",
-  bulkOnly: true,
-  chineseOnly: false,
-  weekendOnly: false,
-  onlineBookingOnly: false,
-};
+const firstPage = 5;
 type Result = {
   results: ClinicWithDistance[];
   total: number;
@@ -71,6 +46,12 @@ type Result = {
   alternatives?: PlaceLabel[];
   postcodeAreas?: PlaceLabel[];
   approximate?: boolean;
+  listingCentre?: boolean;
+  localOutsideRadius?: boolean;
+  addressOnly?: boolean;
+  localArea?: string;
+  localCount?: number;
+  billingCounts?: BillingCounts;
 };
 
 // The history entry only contains a random handle. Data lives in this document for
@@ -109,16 +90,25 @@ function fetchLocalities() {
   return localityRequest;
 }
 
-export function NearMeFinder({ locale, stats }: Props) {
+export function NearMeFinder({ locale, stats, context, initial }: Props) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState(defaults);
+  const [query, setQuery] = useState(initial?.query ?? "");
+  const compact = !!context;
+  const [editingArea, setEditingArea] = useState(!initial);
+  const [priorSearch, setPriorSearch] = useState<{
+    query: string;
+    coords: { lat: number; lng: number } | null;
+    filters: typeof defaults;
+    limit: number;
+  } | null>(null);
+  const [initialFilters] = useState(() => (initial?.localOnly ? { ...defaults, radius: "local" } : defaults));
+  const [filters, setFilters] = useState(initialFilters);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [map, setMap] = useState(false);
-  const [expand, setExpand] = useState(false);
-  const [limit, setLimit] = useState(36);
-  const [result, setResult] = useState<Result>({ results: [], total: 0 });
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [limit, setLimit] = useState(initial?.result.results.length || firstPage);
+  const [result, setResult] = useState<Result>(initial?.result ?? { results: [], total: 0 });
   const [mapPins, setMapPins] = useState<MapClinic[] | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
   const [error, setError] = useState("");
@@ -136,7 +126,8 @@ export function NearMeFinder({ locale, stats }: Props) {
     .trim()
     .toLowerCase()
     .replace(/[,\s]+/g, " ");
-  const browsing = !submit && !q && filters === defaults && !coords;
+  // No national list or suburb-centre default before someone chooses a location.
+  const browsing = editingArea;
   function rememberResults(event: MouseEvent<HTMLDivElement>) {
     if (
       event.button ||
@@ -177,6 +168,7 @@ export function NearMeFinder({ locale, stats }: Props) {
     window.clearTimeout(expiryTimer);
     lastResults = undefined;
     restoring.current = true;
+    setEditingArea(false);
     setQuery(saved.query);
     setFilters(saved.filters);
     setCoords(saved.coords);
@@ -209,7 +201,7 @@ export function NearMeFinder({ locale, stats }: Props) {
       document.getElementById("place-" + highlight)?.scrollIntoView({ block: "nearest" });
     }
   }, [highlight, choices]);
-  const category = categories.find(([key]) => key === filters.category)!;
+  const gp = filters.category === "gp";
   const change = (next: Partial<typeof defaults>) => {
     stage.current = "refined";
     const key = Object.keys(next)[0];
@@ -218,8 +210,8 @@ export function NearMeFinder({ locale, stats }: Props) {
         filter: key === "onlineBookingOnly" ? "booking" : key === "weekendOnly" ? "weekend" : "other",
         value: key === "onlineBookingOnly" || key === "weekendOnly" ? (next[key] ? "on" : "off") : undefined,
       });
-    setFilters((old) => ({ ...old, ...next }));
-    setLimit(36);
+    setFilters((old) => updateFilters(old, next));
+    setLimit(firstPage);
   };
   const edit = (value: string) => {
     stage.current = "typing";
@@ -227,20 +219,50 @@ export function NearMeFinder({ locale, stats }: Props) {
     setLocationError("");
     setLocating(false);
     setCoords(null);
+    setFilters((old) => (old.radius === "local" ? { ...old, radius: defaults.radius } : old));
     setQuery(value);
-    setLimit(36);
+    if (compact && !value.trim()) {
+      setSubmit(0);
+      setEditingArea(true);
+    }
+    setLimit(firstPage);
     setHighlight(-1);
   };
+  const focusResults = () =>
+    requestAnimationFrame(() => {
+      results.current?.querySelector<HTMLElement>(".result-title")?.focus({ preventScroll: true });
+      results.current?.scrollIntoView({ block: "start" });
+    });
   const showResults = () => {
+    geoId.current++;
+    setLocating(false);
+    setPriorSearch(null);
     setSuggest(false);
-    setExpand(false);
+    dialog.current?.close();
+    setEditingArea(false);
+    setMap(false);
     setHighlight(-1);
     setLoading(true);
+    setResult({ results: [], total: 0 });
     stage.current = "submitted";
     track("search_submitted");
     setSubmit((n) => n + 1);
-    results.current?.focus({ preventScroll: true });
-    requestAnimationFrame(() => results.current?.scrollIntoView({ block: "start" }));
+    focusResults();
+  };
+  const cancelEdit = () => {
+    if (!priorSearch) return;
+    geoId.current++;
+    setLocating(false);
+    setLocationError("");
+    setSuggest(false);
+    setQuery(priorSearch.query);
+    setCoords(priorSearch.coords);
+    setFilters(priorSearch.filters);
+    setLimit(priorSearch.limit);
+    setPriorSearch(null);
+    setEditingArea(false);
+    stage.current = "refined";
+    focusResults();
   };
   const choose = ([name, state, postcode]: PlaceLabel, fromResults = false) => {
     track(fromResults ? "area_choice_selected" : "suggestion_selected");
@@ -256,6 +278,8 @@ export function NearMeFinder({ locale, stats }: Props) {
       if (id !== geoId.current) return;
       setLocating(false);
       track("location_failed");
+      document.getElementById("clinic-search-input")?.focus({ preventScroll: true });
+      setSuggest(false);
       setLocationError(
         t("Location unavailable. Enter your suburb or postcode instead.", "无法获取定位，请输入城区或邮编。"),
       );
@@ -264,23 +288,51 @@ export function NearMeFinder({ locale, stats }: Props) {
     setError("");
     setLocationError("");
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (id !== geoId.current) return;
-        setLocating(false);
-        track("location_resolved");
-        setCoords({ lat: coords.latitude, lng: coords.longitude });
-        change({ state: "" });
-        setQuery("");
-        showResults();
-      },
-      failed,
-      { timeout: 8000 },
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (id !== geoId.current) return;
+          if (
+            !Number.isFinite(coords.latitude) ||
+            !Number.isFinite(coords.longitude) ||
+            Math.abs(coords.latitude) > 90 ||
+            Math.abs(coords.longitude) > 180
+          )
+            return failed();
+          setLocating(false);
+          track("location_resolved");
+          setCoords({ lat: coords.latitude, lng: coords.longitude });
+          setLimit(firstPage);
+          setFilters((old) => ({ ...old, state: "", radius: defaults.radius }));
+          setQuery("");
+          setMap(false);
+          showResults();
+        },
+        failed,
+        { timeout: 8000 },
+      );
+    } catch {
+      failed();
+    }
   };
 
   useEffect(() => {
     if (browsing) {
+      setLoading(false);
+      return;
+    }
+    // Area pages include the closest practices in the initial HTML.
+    if (
+      !restoring.current &&
+      initial &&
+      !submit &&
+      query === initial.query &&
+      filters === initialFilters &&
+      !coords &&
+      limit === (initial.result.results.length || firstPage)
+    ) {
+      setResult(initial.result);
+      setError("");
       setLoading(false);
       return;
     }
@@ -294,22 +346,15 @@ export function NearMeFinder({ locale, stats }: Props) {
     setError("");
     const timer = window.setTimeout(
       async () => {
-        const params = new URLSearchParams({ limit: String(limit) });
-        if (query.trim()) params.set("q", query.trim());
-        if (filters.category !== "all") params.set("category", filters.category);
-        if (filters.state) params.set("state", filters.state);
-        for (const [key] of features) if (filters[key]) params.set(key, "true");
-        if (coords) {
-          params.set("lat", String(coords.lat));
-          params.set("lng", String(coords.lng));
-          params.set("radiusKm", "20");
-        }
+        const params = finderParams(filters, query, coords);
+        params.set("limit", String(limit));
         try {
           const response = await findClinics(params, abort.signal);
           if (!response.ok) throw new Error();
           const next: Result = await response.json();
           if (!abort.signal.aborted) {
             setResult(next);
+            if (next.addressOnly) setMap(false);
             if (next.postcodeAreas && next.postcodeAreas.length > 1) track("area_choice_shown", { phase });
             if (next.alternatives?.length) track("area_choice_shown", { phase });
             else
@@ -343,11 +388,11 @@ export function NearMeFinder({ locale, stats }: Props) {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, filters, coords, limit, zh, submit, browsing]);
+  }, [query, filters, coords, limit, zh, submit, browsing, initial, initialFilters]);
 
   // When Map view is active, fetch ALL matching clinic coordinates (mode=map) so cluster numbers match total 1:1
   useEffect(() => {
-    if (!map || loading || !result.total) return;
+    if (!map || browsing || loading || !result.total) return;
     if (result.total === result.results.length) {
       setMapPins(result.results);
       setMapLoading(false);
@@ -356,16 +401,8 @@ export function NearMeFinder({ locale, stats }: Props) {
     const abort = new AbortController();
     setMapPins(null);
     setMapLoading(true);
-    const params = new URLSearchParams({ mode: "map" });
-    if (query.trim()) params.set("q", query.trim());
-    if (filters.category !== "all") params.set("category", filters.category);
-    if (filters.state) params.set("state", filters.state);
-    for (const [key] of features) if (filters[key]) params.set(key, "true");
-    if (coords) {
-      params.set("lat", String(coords.lat));
-      params.set("lng", String(coords.lng));
-      params.set("radiusKm", "20");
-    }
+    const params = finderParams(filters, query, coords);
+    params.set("mode", "map");
     findClinics(params, abort.signal)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((next: { results: MapClinic[] }) => {
@@ -378,73 +415,134 @@ export function NearMeFinder({ locale, stats }: Props) {
         if (!abort.signal.aborted) setMapLoading(false);
       });
     return () => abort.abort();
-  }, [map, query, filters, coords, submit, loading, result]);
+  }, [map, query, filters, coords, submit, loading, result, browsing]);
 
   const refine = () => {
     track("search_edited");
-    const input = document.getElementById("clinic-search-input") as HTMLInputElement | null;
-    input?.focus({ preventScroll: true });
-    input?.select();
-    input?.scrollIntoView({ block: "center" });
+    setPriorSearch({ query, coords, filters, limit });
+    if (filters.state) setFilters((old) => ({ ...old, state: "" }));
+    setEditingArea(true);
+    requestAnimationFrame(() => {
+      const input = document.getElementById("clinic-search-input") as HTMLInputElement | null;
+      input?.focus({ preventScroll: true });
+      input?.select();
+      setSuggest(false);
+      input?.scrollIntoView({ block: "center" });
+    });
   };
   const clearExtras = () => {
     stage.current = "refined";
     track("filters_cleared");
-    setLimit(36);
+    setLimit(firstPage);
     setFilters((old) => ({
       ...defaults,
       category: old.category,
-      bulkOnly: old.category === "gp" && old.bulkOnly,
+      radius: old.radius,
     }));
   };
   const reset = () => {
     track("search_reset");
     stage.current = "refined";
     setFilters(defaults);
-    setLimit(36);
-    setExpand(false);
+    setLimit(firstPage);
     setSuggest(false);
   };
-  const date = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-AU", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(stats.date));
-  const number = (n: number) => n.toLocaleString("en-AU");
+  const controls = { filters, change, locale };
+  const numSelected = activeRefinements(filters, locale).length;
+  const pad = (n: number) => n.toLocaleString("en-AU");
+  const specific =
+    !!filters.billing ||
+    !!filters.age ||
+    !!filters.card ||
+    !!filters.day ||
+    !!filters.evidence ||
+    filters.newPatientsOnly ||
+    filters.weekendOnly ||
+    filters.onlineBookingOnly ||
+    filters.chineseOnly ||
+    !!filters.state;
+  const hasDistance = !!(result.resolvedLocation || coords);
+  const areaOverride = !!initial && (query !== initial.query || !!coords);
+  const ResultTitle = compact && !areaOverride ? "h2" : "h1";
+  const date =
+    stats &&
+    new Intl.DateTimeFormat(zh ? "zh-CN" : "en-AU", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(stats.date));
+  const number = pad;
   return (
-    <section id="finder">
-      <div className="daylight">
+    <section
+      id="finder"
+      className={compact ? "compact-finder" : undefined}
+      data-other-area={areaOverride && !browsing ? "true" : undefined}
+      data-area-refined={initial && filters !== initialFilters ? "true" : undefined}
+    >
+      <div className="daylight" hidden={!browsing}>
         <div className="hero-split">
           <div className="welcome">
-            <h1>{t("Find a bulk billing GP", "查找全额报销家庭医生")}</h1>
-            <p>
-              {t(
-                "Search GPs, urgent care and Medicare imaging across Australia.",
-                "查询全澳 Bulk Billing 诊所、紧急护理中心和 Medicare 影像检查。",
+            {compact ? (
+              <>
+                <h2 className={context === "area" ? "visually-hidden" : "compact-title"}>
+                  {t("Find a GP nearby", "查找附近的家庭医生")}
+                </h2>
+              </>
+            ) : (
+              <>
+                <h1>{t("Find a bulk billing GP near you", "找离我最近的家庭医生")}</h1>
+                <p>
+                  {t(
+                    "See the closest clinics first, check who can get bulk billing and book or call.",
+                    "按距离从近到远，查看免自付条件，直接预约或打电话。",
+                  )}
+                </p>
+              </>
+            )}
+            <search className="nearby-search">
+              {priorSearch && (
+                <button className="cancel-location" type="button" onClick={cancelEdit}>
+                  {t("Back to results", "返回上次结果")}
+                </button>
               )}
-            </p>
-            <search>
+              <button type="button" className="primary locate-first" onClick={locate} disabled={locating}>
+                <LocateFixed size={20} aria-hidden />
+                {locating
+                  ? t("Finding your location…", "正在定位…")
+                  : t("Use my location", "用我的位置找附近诊所")}
+              </button>
+              <div className="search-alternative">
+                {t("or enter a suburb, postcode or clinic", "或输入城区、邮编或诊所名")}
+              </div>
               <form
                 className="searchline"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (choices[highlight]) choose(choices[highlight]);
-                  else showResults();
+                  else if (/^\d+$/.test(q) && q.length !== 4) {
+                    document.getElementById("clinic-search-input")?.focus();
+                    setSuggest(false);
+                    setLocationError(t("Enter all 4 digits of your postcode.", "请输入完整的 4 位邮编。"));
+                  } else if (q) showResults();
+                  else document.getElementById("clinic-search-input")?.focus();
                 }}
               >
                 <div className="entry">
-                  <label className="visually-hidden" htmlFor="clinic-search-input">
-                    {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
+                  <label className="search-pin" htmlFor="clinic-search-input">
+                    <MapPin size={21} aria-hidden />
+                    <span className="visually-hidden">
+                      {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
+                    </span>
                   </label>
-                  <MapPin size={21} aria-hidden />
                   <input
                     id="clinic-search-input"
                     name="q"
                     type="search"
                     role="combobox"
                     value={query}
-                    placeholder={t("Suburb, postcode or clinic name", "输入英文城区名、邮编或诊所名称")}
+                    placeholder={t("Carnegie or 3163", "Carnegie 或 3163")}
+                    required
                     spellCheck={false}
                     autoComplete="off"
                     enterKeyHint="search"
@@ -515,18 +613,6 @@ export function NearMeFinder({ locale, stats }: Props) {
                   <Search size={18} aria-hidden />
                   {t("Search", "搜索")}
                 </button>
-                <button
-                  type="button"
-                  className="gps"
-                  onClick={locate}
-                  disabled={locating}
-                  onPointerDown={(e) => {
-                    if (choices.length) e.preventDefault();
-                  }}
-                >
-                  <LocateFixed size={19} aria-hidden />
-                  {locating ? t("Locating…", "定位中…") : t("Near me", "定位附近")}
-                </button>
               </form>
             </search>
             {locationError && (
@@ -536,215 +622,200 @@ export function NearMeFinder({ locale, stats }: Props) {
             )}
           </div>
 
-          <figure className="hero-photo">
-            <picture>
-              <source
-                media="(max-width: 760px)"
-                srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
-              />
-              <img
-                src="/images/hero-au-clinic.jpg"
-                alt={t(
-                  "Sunlit modern Australian family medical clinic reception with a doctor welcoming a family",
-                  "澳洲阳光现代家庭诊所前台，家庭医生正热情接待一家人",
-                )}
-                width={1200}
-                height={900}
-                fetchPriority="high"
-              />
-            </picture>
-            <figcaption>
-              <ShieldCheck size={15} aria-hidden />
-              <span>
-                {t(
-                  "Independent directory · Public Dept of Health & Healthdirect data",
-                  "独立免费查询 · 数据源自澳洲卫生部与 Healthdirect 公开数据",
-                )}
-              </span>
-            </figcaption>
-          </figure>
+          {!compact && (
+            <figure className="hero-photo">
+              <picture>
+                <source
+                  media="(max-width: 760px)"
+                  srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+                />
+                <img
+                  src="/images/hero-au-clinic.jpg"
+                  alt={t(
+                    "Sunlit modern Australian family medical clinic reception with a doctor welcoming a family",
+                    "澳洲阳光现代家庭诊所前台，家庭医生正热情接待一家人",
+                  )}
+                  width={1200}
+                  height={900}
+                  fetchPriority="high"
+                />
+              </picture>
+              <figcaption>
+                <ShieldCheck size={15} aria-hidden />
+                <span>
+                  {t(
+                    "Independent directory · Government and clinic sources",
+                    "独立免费查询 · 政府名录与诊所公开信息",
+                  )}
+                </span>
+              </figcaption>
+            </figure>
+          )}
         </div>
       </div>
 
-      <div className="byline">
-        <div>
-          <ShieldCheck aria-hidden />
-          <span>
-            {t("Dept of Health & Healthdirect", "澳洲卫生部与 Healthdirect")}
-            <small>
-              {t("Updated ", "更新于 ")}
-              {date}
-            </small>
-          </span>
+      {stats && !compact && browsing && (
+        <div className="byline">
+          <div>
+            <ShieldCheck aria-hidden />
+            <span>
+              {t("Dept of Health & Healthdirect", "澳洲卫生部与 Healthdirect")}
+              <small>
+                {t("Updated ", "更新于 ")}
+                {date}
+              </small>
+            </span>
+          </div>
+          <div>
+            <Building2 aria-hidden />
+            <span>
+              {zh
+                ? number(stats.count) + " 家诊所 · " + number(stats.suburbs) + " 个城区"
+                : number(stats.count) + " clinics · " + number(stats.suburbs) + " suburbs"}
+              <small>
+                {stats.sites != null &&
+                  (zh ? "已核查 " + number(stats.sites) + " 个网站" : number(stats.sites) + " sites checked")}
+              </small>
+            </span>
+          </div>
+          <div>
+            <CircleCheck aria-hidden />
+            <span>
+              {t("Free to use", "免费查询")}
+              <small>{t("No lead forms or hidden fees", "无需留资，无隐藏费用")}</small>
+            </span>
+          </div>
         </div>
-        <div>
-          <Building2 aria-hidden />
-          <span>
-            {zh
-              ? number(stats.count) + " 家诊所 · " + number(stats.suburbs) + " 个城区"
-              : number(stats.count) + " clinics · " + number(stats.suburbs) + " suburbs"}
-            <small>
-              {stats.sites != null &&
-                (zh ? "已核查 " + number(stats.sites) + " 个网站" : number(stats.sites) + " sites checked")}
-            </small>
-          </span>
-        </div>
-        <div>
-          <CircleCheck aria-hidden />
-          <span>
-            {t("Free to use", "免费查询")}
-            <small>{t("No lead forms or hidden fees", "无需留资，无隐藏费用")}</small>
-          </span>
-        </div>
-      </div>
-      <div className="directory">
-        <aside>
-          <div className="filter-head">
-            <h2>
-              <SlidersHorizontal size={18} aria-hidden />
-              {t("Filters", "筛选")}
-            </h2>
+      )}
+      <div className="directory nearest-results" hidden={browsing}>
+        <dialog ref={dialog} className="refine-dialog" aria-labelledby="refine-title">
+          <div className="refine-heading">
+            <h2 id="refine-title">{t("Filters", "筛选")}</h2>
             <button
               type="button"
-              onClick={() => setExpand(!expand)}
-              aria-expanded={expand}
-              aria-controls="filters"
+              aria-label={t("Close filters", "关闭筛选")}
+              onClick={() => dialog.current?.close()}
             >
-              <SlidersHorizontal size={18} aria-hidden />
-              {t("Filters", "筛选")}
-              <ChevronDown size={15} aria-hidden />
-            </button>
-            <button type="button" onClick={reset}>
-              {t("Reset filters", "清除筛选")}
+              <X size={20} aria-hidden />
             </button>
           </div>
-          <div id="filters" className={expand ? "expanded" : ""}>
-            <fieldset>
-              <legend>{t("Type of care", "服务类型")}</legend>
-              {categories.map(([key, en, cn, Icon]) => (
-                <label key={key}>
-                  <input
-                    type="radio"
-                    name="category"
-                    checked={filters.category === key}
-                    onChange={() => change({ category: key, bulkOnly: key === "gp" })}
-                  />
-                  <Icon size={17} aria-hidden />
-                  {t(en, cn)}
-                </label>
-              ))}
-            </fieldset>
-            <fieldset>
-              <legend>{t("Preferences", "其他偏好")}</legend>
-              {features.map(([key, en, cn]) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={filters[key]}
-                    onChange={(e) => change({ [key]: e.target.checked })}
-                  />
-                  {t(en, cn)}
-                </label>
-              ))}
-            </fieldset>
-            <label htmlFor="state">{t("State or territory", "州或领地")}</label>
-            <select
-              value={filters.state}
-              id="state"
-              onChange={(e) => {
-                edit(query);
-                change({ state: e.target.value });
+          <div className="refine-scroll">
+            {gp && (
+              <div className="refine-billing">
+                <h3>{t("Bulk billing", "免自付情况")}</h3>
+                <BillingBar {...controls} counts={result.billingCounts} />
+              </div>
+            )}
+            {hasDistance && (
+              <div className="refine-distance">
+                <span>{t("Search distance", "搜索范围")}</span>
+                <DistancePicker {...controls} localArea={result.localArea} />
+              </div>
+            )}
+            <RefinePanel {...controls} />
+          </div>
+          <div className="refine-footer">
+            <button onClick={reset} type="button">
+              {t("Reset", "重置")}
+            </button>
+            <button
+              className="primary"
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                results.current?.scrollIntoView({ block: "start" });
               }}
             >
-              <option value="">{t("All Australia", "全澳")}</option>
-              {Object.values(STATE_META).map((s) => (
-                <option key={s.code}>{s.code}</option>
-              ))}
-            </select>
+              {loading
+                ? t("Updating…", "更新中…")
+                : result.alternatives?.length
+                  ? t("Choose suburb", "选择城区")
+                  : browsing || error
+                    ? t("Done", "完成")
+                    : !result.total
+                      ? t("No matches · see options", "暂无匹配，查看其他选择")
+                      : zh
+                        ? "查看 " + pad(result.total) + " 家诊所"
+                        : "Show " + pad(result.total) + (result.total === 1 ? " clinic" : " clinics")}
+            </button>
           </div>
-        </aside>
-        <div className="results" ref={results} tabIndex={-1} onClickCapture={rememberResults}>
-          {browsing ? (
-            <div className="city-start">
-              <h2 className="section-title font-bold">{t("Browse GPs by city", "按城市查找家庭医生")}</h2>
-              <p>{t("See clinics within 25 km of the city centre.", "查看市中心周边 25 公里内的诊所。")}</p>
-              <div>
-                {Object.values(STATE_META).map(({ code, capital }) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => {
-                      track("city_selected");
-                      edit([capital, code, cityPostcodes[code]].join(" "));
-                      showResults();
-                    }}
-                  >
-                    {localizeStateCapital(code, capital, locale)}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={showResults}>
-                {t("Browse all GPs", "浏览全澳家庭医生")} →
-              </button>
-            </div>
-          ) : (
+        </dialog>
+        <div className="results" ref={results} onClickCapture={rememberResults}>
+          {!browsing && (
             <>
-              <div className="resultbar">
+              <div className="resultbar search-summary">
                 <div aria-live="polite" aria-atomic="true">
-                  <h2>
-                    {loading
-                      ? t("Searching…", "搜索中…")
-                      : result.alternatives?.length
+                  <div className="result-heading">
+                    <ResultTitle className="result-title" tabIndex={-1}>
+                      {result.alternatives?.length
                         ? t("Choose your suburb", "请选择城区")
-                        : zh
-                          ? number(result.total) + " 家诊所"
-                          : number(result.total) + (result.total === 1 ? " clinic" : " clinics")}
-                  </h2>
+                        : loading && !result.total
+                          ? t("Searching…", "搜索中…")
+                          : result.addressOnly
+                            ? t("Local listings", "本区诊所")
+                            : hasDistance
+                              ? gp
+                                ? t("Nearest GPs", "最近的 GP")
+                                : t("Nearest clinics", "附近诊所")
+                              : t("Matching clinics", "搜索结果")}
+                    </ResultTitle>
+                    <button type="button" className="edit-query" onClick={refine}>
+                      <Pencil size={14} aria-hidden />
+                      {t("Change location", "换位置")}
+                    </button>
+                  </div>
                   <p>
                     {loading
-                      ? null
-                      : result.alternatives?.length
-                        ? t("Choose the area you mean.", "有多个匹配城区。")
-                        : coords
-                          ? t("Within 20 km of you", "您附近 20 公里内")
-                          : result.resolvedLocation
-                            ? result.resolvedLocation +
-                              (result.approximate
-                                ? t(" · 25 km from estimated centre", " · 邮编大致中心 25 公里内")
-                                : t(" · 25 km from suburb centre", " · 城区中心 25 公里内"))
-                            : filters.state || t("Across Australia", "全澳洲")}
-                    {result.total > 0 &&
-                      !loading &&
-                      (zh
-                        ? " · 显示 " + result.results.length + " 家"
-                        : " · Showing " + result.results.length)}
+                      ? t("Searching…", "搜索中…")
+                      : error
+                        ? t("Search unavailable", "搜索暂时不可用")
+                        : result.alternatives?.length
+                          ? t("Choose the area you mean.", "有多个匹配城区。")
+                          : result.resolvedLocation ||
+                            (coords
+                              ? t("Near me", "我附近")
+                              : query.trim() || filters.state || t("Across Australia", "全澳洲"))}
+                    {!loading &&
+                      !error &&
+                      hasDistance &&
+                      (result.addressOnly
+                        ? t(" · Check the street address before travelling", " · 出发前请核对地址")
+                        : result.approximate
+                          ? t(" · From postcode centre", " · 按邮编中心估算")
+                          : coords
+                            ? t(" · Straight-line distance", " · 按直线距离排序")
+                            : result.listingCentre
+                              ? t(" · Estimated from clinic locations", " · 按诊所分布估算")
+                              : t(" · From suburb centre", " · 按城区中心估算"))}
                   </p>
                 </div>
-                <div className="switch">
-                  <button
-                    aria-pressed={!map}
-                    onClick={() => {
-                      track("view_changed", { mode: "list" });
-                      setMap(false);
-                    }}
-                  >
-                    <List size={17} aria-hidden />
-                    {t("List", "列表")}
-                  </button>
-                  <button
-                    aria-pressed={map}
-                    onClick={() => {
-                      if (!map) {
-                        track("view_changed", { mode: "map" });
-                        setMapLoading(true);
-                        setMap(true);
-                      }
-                    }}
-                  >
-                    <MapIcon size={17} aria-hidden />
-                    {t("Map", "地图")}
-                  </button>
-                </div>
+                {!result.addressOnly && (
+                  <div className="switch">
+                    <button
+                      aria-pressed={!map}
+                      onClick={() => {
+                        track("view_changed", { mode: "list" });
+                        setMap(false);
+                      }}
+                    >
+                      <List size={17} aria-hidden />
+                      {t("List", "列表")}
+                    </button>
+                    <button
+                      aria-pressed={map}
+                      onClick={() => {
+                        if (!map) {
+                          track("view_changed", { mode: "map" });
+                          setMapLoading(true);
+                          setMap(true);
+                        }
+                      }}
+                    >
+                      <MapIcon size={17} aria-hidden />
+                      {t("Map", "地图")}
+                    </button>
+                  </div>
+                )}
               </div>
               {!loading && !choices.length && result.postcodeAreas && result.postcodeAreas.length > 1 && (
                 <div
@@ -779,66 +850,47 @@ export function NearMeFinder({ locale, stats }: Props) {
                   )}
                 </div>
               )}
-              <div className="chips" role="group" aria-label={t("Remove filters", "移除筛选条件")}>
-                {filters.category !== "all" && (
-                  <button
-                    onClick={() =>
-                      change({
-                        category: "all",
-                        bulkOnly: filters.category === "gp" ? false : filters.bulkOnly,
-                      })
-                    }
-                  >
-                    {t(category[1], category[2])}
-                    <X />
-                  </button>
-                )}
-                {features
-                  .filter(
-                    ([key]) =>
-                      key !== "weekendOnly" &&
-                      key !== "onlineBookingOnly" &&
-                      filters[key] &&
-                      !(key === "bulkOnly" && filters.category === "gp"),
-                  )
-                  .map(([key, en, cn]) => (
-                    <button key={key} onClick={() => change({ [key]: false })}>
-                      {t(en, cn)}
-                      <X />
+              {!result.alternatives?.length && (
+                <>
+                  <div className="finder-tools">
+                    {gp && <VisitPicker {...controls} />}
+                    <button
+                      type="button"
+                      className="open-refine"
+                      aria-haspopup="dialog"
+                      onClick={() => dialog.current?.showModal()}
+                    >
+                      <SlidersHorizontal size={16} aria-hidden />
+                      <span>{t("Filters", "筛选")}</span>
+                      {numSelected > 0 && <b>{numSelected}</b>}
                     </button>
-                  ))}
-                {filters.state && (
-                  <button onClick={() => change({ state: "" })}>
-                    {filters.state}
-                    <X />
-                  </button>
-                )}
-                {((q && !result.resolvedLocation && !result.alternatives?.length) || coords) && (
-                  <button onClick={() => edit("")}>
-                    {coords ? t("Near me", "附近") : query}
-                    <X />
-                  </button>
-                )}
-              </div>
-              <div className="fast-options">
-                <button type="button" onClick={refine}>
-                  {t("Edit search", "修改搜索")}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={filters.onlineBookingOnly}
-                  onClick={() => change({ onlineBookingOnly: !filters.onlineBookingOnly })}
-                >
-                  {t("Online booking only", "仅可网约")}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={filters.weekendOnly}
-                  onClick={() => change({ weekendOnly: !filters.weekendOnly })}
-                >
-                  {t("Weekends", "周末营业")}
-                </button>
-              </div>
+                  </div>
+                  <ActiveRefinements {...controls} />
+                  {gp &&
+                    !loading &&
+                    !!result.total &&
+                    (filters.day || filters.card || filters.age || filters.billing) && (
+                      <p className="fee-context">
+                        {filters.day === "sat" || filters.day === "sun"
+                          ? t(
+                              "Only clinics listed as open that day. Check holiday hours separately.",
+                              "仅列出当天有营业记录的诊所。公众假期请另行确认。",
+                            )
+                          : filters.card === "dva"
+                            ? t("Check your DVA coverage and appointment type.", "请核实 DVA 保障范围及就诊类型。")
+                            : filters.billing === "review"
+                              ? t(
+                                  "The rules are unclear. Call to check your visit.",
+                                  "免自付条件不明确，请先致电核实。",
+                                )
+                              : t(
+                                  "Check the conditions for your chosen doctor and time.",
+                                  "请核对下方列出的医生和时段限制。",
+                                )}
+                      </p>
+                    )}
+                </>
+              )}
               <div aria-busy={loading} inert={loading || locating} className="grid gap-4">
                 {result.alternatives?.length ? (
                   <div className="area-choices">
@@ -858,23 +910,75 @@ export function NearMeFinder({ locale, stats }: Props) {
                     ))}
                   </div>
                 ) : !result.results.length ? (
-                  <div className="empty" role="status">
-                    {error ||
-                      t(
-                        "No matches. Try another postcode or clear the filters.",
-                        "未找到结果，请尝试其他邮编或清除筛选。",
-                      )}
-                    {error ? (
-                      <button onClick={showResults}>{t("Retry", "重试")}</button>
-                    ) : filters.onlineBookingOnly ||
-                      filters.weekendOnly ||
-                      filters.chineseOnly ||
-                      filters.state ? (
-                      <button onClick={clearExtras}>
-                        {t("Keep search, clear extra filters", "保留搜索并清除附加筛选")}
-                      </button>
+                  <div className="empty empty-search" role="status">
+                    {loading ? (
+                      t("Looking for clinics…", "正在查找诊所…")
+                    ) : error ? (
+                      <>
+                        {error}
+                        <button onClick={showResults}>{t("Retry", "重试")}</button>
+                      </>
                     ) : (
-                      <button onClick={refine}>{t("Change search", "修改搜索")}</button>
+                      <>
+                        <h3>
+                          {!hasDistance && /^\d{4}$/.test(q)
+                            ? t("Check the postcode or try a suburb", "未找到这个邮编，请核对或改用城区名")
+                            : filters.evidence === "clinic"
+                              ? t("No clinic-confirmed updates here yet", "当前范围内暂无诊所官方确认")
+                              : t("No clinics match this search", "没有符合这些条件的诊所")}
+                        </h3>
+                        <p>
+                          {filters.evidence === "clinic"
+                            ? t(
+                                "You can still check independently collected fee information.",
+                                "仍可查看政府名录和我们核对过的诊所官网信息。",
+                              )
+                            : specific
+                              ? t(
+                                  "Other clinics may offer this service without publishing the details.",
+                                  "部分诊所没有公布具体条件，可放宽筛选后再核对。",
+                                )
+                              : t(
+                                  "Try a broader area or search for a nearby suburb.",
+                                  "请扩大搜索范围或试试附近城区。",
+                                )}
+                        </p>
+                        {filters.evidence === "clinic" && (
+                          <button onClick={() => change({ evidence: "" })}>
+                            {t("See all sources", "查看全部来源")}
+                          </button>
+                        )}
+                        {result.localOutsideRadius && !specific && filters.radius !== "local" && (
+                          <button onClick={() => change({ radius: "local" })}>
+                            {t(
+                              "See all clinics in " + result.localArea,
+                              "查看 " + result.localArea + " 本区全部诊所",
+                            )}
+                          </button>
+                        )}
+                        {hasDistance && filters.radius !== "50" && (
+                          <button
+                            onClick={() =>
+                              change({
+                                radius:
+                                  filters.radius === "local" ? "25" : Number(filters.radius) < 25 ? "25" : "50",
+                              })
+                            }
+                          >
+                            {filters.radius === "local"
+                              ? t("Include nearby clinics", "查看附近诊所")
+                              : Number(filters.radius) < 25
+                                ? t("Expand to 25 km", "扩大至 25 公里")
+                                : t("Expand to 50 km", "扩大至 50 公里")}
+                          </button>
+                        )}
+                        {specific && (
+                          <button onClick={clearExtras}>
+                            {t("Clear filters, keep location", "保留位置并清除筛选")}
+                          </button>
+                        )}
+                        <button onClick={refine}>{t("Change search", "修改搜索")}</button>
+                      </>
                     )}
                   </div>
                 ) : map && (loading || mapLoading) ? (
@@ -900,10 +1004,10 @@ export function NearMeFinder({ locale, stats }: Props) {
                   onClick={() => {
                     stage.current = "more";
                     track("more_requested");
-                    setLimit(Math.min(limit + 36, 120));
+                    setLimit(Math.min(limit + firstPage, 120));
                   }}
                 >
-                  {t("Show more clinics", "显示更多诊所")}
+                  {t("Show more clinics", "显示更多诊所")} · {pad(result.results.length)} / {pad(result.total)}
                 </button>
               )}
               {!map && result.total > 120 && limit === 120 && (

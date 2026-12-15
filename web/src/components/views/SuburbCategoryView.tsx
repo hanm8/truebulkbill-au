@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb } from "@/lib/clinics";
 import { CATEGORY_ZH, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
-import { ClinicCard } from "@/components/ClinicCard";
+import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
 
 export function SuburbCategoryView({
@@ -26,9 +26,9 @@ export function SuburbCategoryView({
 
   const combined = [...exact, ...nearby];
   const stateDisplay = localizeStateName(stateMeta.code, stateMeta.name, locale);
-  const catLabel = isZh ? CATEGORY_ZH[categorySlug]?.label || catMeta.label : catMeta.label;
-  const catShort = isZh ? CATEGORY_ZH[categorySlug]?.shortLabel || catMeta.shortLabel : catMeta.shortLabel;
-  const catDesc = isZh ? CATEGORY_ZH[categorySlug]?.description || catMeta.description : catMeta.description;
+  const catLabel = catMeta.key === "gp" ? (isZh ? "GP 诊所与收费信息" : "GP clinics") : isZh ? CATEGORY_ZH[categorySlug]?.label || catMeta.label : catMeta.label;
+  const catShort = catMeta.key === "gp" ? "GP" : isZh ? CATEGORY_ZH[categorySlug]?.shortLabel || catMeta.shortLabel : catMeta.shortLabel;
+  const catDesc = catMeta.key === "gp" ? (isZh ? "收费因医生和服务而异，预约前请向诊所确认自付费用及 Medicare 资格。" : "Fees vary by doctor and service. Confirm out-of-pocket costs and Medicare eligibility before booking.") : isZh ? CATEGORY_ZH[categorySlug]?.description || catMeta.description : catMeta.description;
 
   return (
     <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
@@ -90,7 +90,7 @@ export function SuburbCategoryView({
         ) : (
           <div className="mt-4 grid gap-3.5">
             {exact.map((c) => (
-              <ClinicCard key={c.id} clinic={c} locale={locale} />
+              <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
             ))}
           </div>
         )}
@@ -108,7 +108,7 @@ export function SuburbCategoryView({
           </p>
           <div className="mt-4 grid gap-3.5">
             {nearby.map((c) => (
-              <ClinicCard key={c.id} clinic={c} locale={locale} />
+              <DirectoryClinicCard key={c.id} clinic={c} locale={locale} />
             ))}
           </div>
         </section>

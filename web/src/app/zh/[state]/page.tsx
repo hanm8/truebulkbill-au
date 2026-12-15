@@ -15,8 +15,8 @@ export async function generateMetadata({ params }: { params: Promise<{ state: st
   const stZh = localizeStateName(meta.code, meta.name, "zh");
   const capZh = localizeStateCapital(meta.code, meta.capital, "zh");
   return {
-    title: `${stZh} / ${capZh} Bulk Billing 免费 GP 与诊所名单（${count.toLocaleString()} 家）`,
-    description: `查看 ${stZh}（${capZh}及全州各区）共 ${count.toLocaleString()} 家澳洲联邦卫生部官方 100% Bulk Billing GP、免费急诊 UCC 与 Medicare MRI 扫描点。`,
+    title: `${stZh} / ${capZh} GP 与诊所收费信息（${count.toLocaleString()} 家）`,
+    description: `查看 ${stZh}（${capZh}及全州各区）共 ${count.toLocaleString()} 家诊所，包括 GP、Medicare 紧急护理 UCC 与 MRI 扫描点。预约 GP 前请确认自付费用。`,
     alternates: buildZhAlternates(`/${meta.slug}`),
   };
 }

@@ -4,16 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { Map as MapIcon, ChevronDown } from "lucide-react";
 import { track } from "@/lib/track";
 import type { Clinic, ClinicWithDistance } from "@/lib/clinics";
+import { activeConfirmation, visitRules } from "@/lib/gp-fees";
+import { formatClinicDistance } from "@/lib/clinic-distance";
 import { localizeCategoryLabel, localizeClinicBadge, withLocale, type Locale } from "@/lib/i18n";
 
 export type MapClinic = Pick<
-  Clinic,
+  ClinicWithDistance,
+  | "distanceKm"
   | "id"
   | "slug"
   | "name"
   | "category"
   | "categoryLabel"
   | "categorySlug"
+  | "gpEvidence"
   | "billingStatus"
   | "billingBadge"
   | "address"
@@ -46,8 +50,27 @@ const COLOR_BY_CATEGORY: Record<string, string> = {
   "mental-health": "#d97706",
 };
 
+function mapBillingLabel(c: MapClinic, locale: Locale) {
+  const confirmation = activeConfirmation(c.gpEvidence?.confirmation, Date.now());
+  const status = localizeClinicBadge(c as Clinic, locale);
+  const label = c.distanceKm == null ? status : formatClinicDistance(c.distanceKm, locale) + " · " + status;
+  if (!confirmation) return label;
+  const date = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-AU", {
+    timeZone: "Australia/Melbourne", year: "numeric", month: "short", day: "numeric",
+  }).format(new Date(confirmation.confirmedAt));
+  return label + (locale === "zh" ? " · 诊所官方确认 " : " · Official clinic update ") + date;
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// A map detail must answer the same question as its card. Always escape
+// text from the clinic before placing it in either provider's HTML popup.
+function mapConditions(c: MapClinic, locale: Locale) {
+  if (c.category !== "gp") return "";
+  const note = visitRules(c.gpEvidence).map((line) => line[locale]).join(locale === "zh" ? "" : " ");
+  return '<p class="pin-policy">' + escapeHtml(note) + "</p>";
 }
 
 interface GMapGlobal {
@@ -126,6 +149,10 @@ export function ClinicMap({
   const [googleFailed, setGoogleFailed] = useState<boolean>(false);
 
   const valid = clinics.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+  // Focus the first five distance-ranked results while keeping every pin
+  // available when zooming out. Never send the patient's point to the map.
+  const focusNearby = autoLoad && valid.length > 5 && valid[0]?.distanceKm != null;
+  const initialPins = focusNearby ? valid.slice(0, 5) : valid;
   const initialLat = centerLat ?? valid[0]?.lat ?? -28.0;
   const initialLng = centerLng ?? valid[0]?.lng ?? 134.5;
   const useGoogle = hasGoogleKey && !googleFailed;
@@ -229,10 +256,11 @@ export function ClinicMap({
                 .slice(0, 15)
                 .map((c) => {
                   const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
-                  const badge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
+                  const badge = escapeHtml(mapBillingLabel(c, locale));
                   return `<div style="padding:5px 0;border-bottom:1px solid #eef2f0;">
                     <b style="display:block;font-size:11px;color:${COLOR_BY_CATEGORY[c.category] || "#0b5d47"};">${badge}</b>
                     <a href="${href}" style="font-weight:700;font-size:13px;color:#122f2c;text-decoration:underline;">${escapeHtml(c.name)}</a>
+                    ${clustered ? "" : mapConditions(c, locale)}
                     <div style="font-size:11.5px;color:#475569;">${escapeHtml(c.address)}${c.phone ? ` · ${escapeHtml(c.phone)}` : ""}</div>
                   </div>`;
                 })
@@ -250,7 +278,7 @@ export function ClinicMap({
           }
         };
 
-        for (const c of valid) bounds.extend({ lat: c.lat, lng: c.lng });
+        for (const c of initialPins) bounds.extend({ lat: c.lat, lng: c.lng });
         if (valid.length > 1) map.fitBounds(bounds, 44);
         else if (valid.length === 1) {
           map.setCenter({ lat: valid[0].lat, lng: valid[0].lng });
@@ -271,7 +299,7 @@ export function ClinicMap({
       if (browser.gm_authFailure === fallback) browser.gm_authFailure = previous;
       for (const m of markers) m.setMap(null);
     };
-  }, [activated, useGoogle, googleKey, clinics, initialLat, initialLng, locale, isZh]);
+  }, [activated, useGoogle, googleKey, clinics, initialLat, initialLng, locale, isZh, focusNearby]);
 
   // Fallback: Leaflet + OpenStreetMap with exact O(N) spatial-grid clustering across ALL clinics
   useEffect(() => {
@@ -296,7 +324,7 @@ export function ClinicMap({
 
       leafletMapRef.current = map;
       if (valid.length > 1) {
-        const bounds = L.latLngBounds(valid.map((c): [number, number] => [c.lat, c.lng]));
+        const bounds = L.latLngBounds(initialPins.map((c): [number, number] => [c.lat, c.lng]));
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
       } else if (valid.length === 1) {
         map.setView([valid[0].lat, valid[0].lng], 14);
@@ -398,11 +426,17 @@ export function ClinicMap({
           const entries = members.slice(0, 25).map((c) => {
             const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
             const safeName = escapeHtml(c.name);
-            const safeBadge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
+            const safeBadge = escapeHtml(mapBillingLabel(c, locale));
             if (clustered) return '<a href="' + href + '">' + safeName + "<b>" + safeBadge + "</b></a>";
-            return `<b>${safeBadge}</b><strong>${safeName}</strong>
-              ${escapeHtml(c.address)}${c.phone ? '<a data-action="call" href="tel:' + c.phone.replace(/[^+\d]/g, "") + '">' + (isZh ? "致电 " : "Call ") + escapeHtml(c.phone) + "</a>" : ""}
-              <a href="${href}">${isZh ? "查看详情与费用说明 →" : "Clinic details &amp; fees →"}</a>`;
+            const call = c.phone
+              ? '<a data-action="call" href="tel:' + c.phone.replace(/[^+\d]/g, "") + '">' +
+                (isZh ? "致电 " : "Call ") + escapeHtml(c.phone) + "</a>"
+              : "";
+            return (
+              "<b>" + safeBadge + "</b>" +
+              '<a class="pin-name" href="' + href + '">' + safeName + " →</a>" +
+              escapeHtml(c.address) + mapConditions(c, locale) + call
+            );
           });
           const heading = clustered ? "<strong>" + title + "</strong>" : "";
           marker.bindPopup(
@@ -412,7 +446,13 @@ export function ClinicMap({
               heading +
               entries.join("") +
               "</div>",
-            { maxWidth: Math.min(map.getSize().x - 64, 245), minWidth: 150, autoPanPadding: [8, 8] },
+            {
+              // Leave room for the zoom controls, including on narrow phones.
+              maxWidth: Math.min(map.getSize().x - 64, 245),
+              minWidth: 150,
+              maxHeight: Math.max(140, map.getSize().y - 198),
+              autoPanPaddingTopLeft: [8, 112],
+              autoPanPaddingBottomRight: [8, 12] },
           );
         }
       }
@@ -430,7 +470,7 @@ export function ClinicMap({
         leafletMapRef.current = null;
       }
     };
-  }, [activated, useGoogle, clinics, initialLat, initialLng, locale, isZh]);
+  }, [activated, useGoogle, clinics, initialLat, initialLng, locale, isZh, focusNearby]);
 
   const count = valid.length.toLocaleString("en-AU");
   const toggle = () => {
@@ -457,6 +497,9 @@ export function ClinicMap({
       {activated && (
         <>
           <div className="flex flex-wrap gap-3 px-4 pb-3 text-xs text-slate-600">
+            {focusNearby && (
+              <span>{isZh ? "地图先定位最近 5 家，缩小可看更多。" : "Centred on the nearest 5. Zoom out for more."}</span>
+            )}
             {Object.entries(COLOR_BY_CATEGORY)
               .filter(([key]) => valid.some((c) => c.category === key))
               .map(([key, color]) => (
@@ -477,7 +520,7 @@ export function ClinicMap({
             key={useGoogle ? "google" : "leaflet"}
             ref={containerRef}
             className={`${heightClass} w-full`}
-            aria-label={isZh ? "全澳 Bulk Billing 诊所地图" : "Map of bulk billing clinics"}
+            aria-label={isZh ? "全澳诊所地图" : "Map of clinics"}
           />
         </>
       )}

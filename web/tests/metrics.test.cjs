@@ -102,3 +102,32 @@ test("a missing token or foreign analytics host cannot forward events", async ()
   }
   assert.equal(count, 0);
 });
+
+test("new fee pages report a broad context without suburb, price or patient data", () => {
+  const calls = [];
+  const location = { hostname: "truebulkbill.com.au", pathname: "", search: "" };
+  const context = {
+    navigator: { userAgent: "Browser" },
+    location,
+    document: { referrer: "", removeEventListener() {} },
+    window: { clearTimeout() {}, removeEventListener() {} },
+    innerWidth: 390,
+    fetch: async (url, opts) => {
+      assert.equal(url, "/api/metrics");
+      calls.push(JSON.parse(opts.body));
+    },
+  };
+  const { track } = compile("src/lib/track.ts", context);
+  for (const [path, type] of [
+    ["/zh/guides/who-is-eligible-for-bulk-billing", "eligibility_guide"],
+    ["/guides/mixed-billing-vs-bulk-billing", "billing_comparison"],
+    ["/vic/glen-huntly/bulk-billing-gp", "gp_area"],
+    ["/clinic/private-place", "clinic"],
+  ]) {
+    location.pathname = path;
+    track("clinic_action_clicked", { action: "book" });
+    assert.equal(calls.at(-1).page, type);
+    assert.equal(calls.at(-1).locale, path.startsWith("/zh/") ? "zh" : "en");
+  }
+  assert(!/3163|glen-huntly|private-place|child|healthCare|rebate/i.test(JSON.stringify(calls)));
+});

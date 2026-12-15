@@ -7,6 +7,7 @@ import type { Fields } from "@/lib/measurement";
 export function DirectoryMetrics() {
   const path = usePathname();
   useEffect(() => {
+    if (path === "/practice" || path.startsWith("/practice/")) return;
     const start = performance.now();
     const root = document.querySelector("main");
     if (!root) return;

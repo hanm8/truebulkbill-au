@@ -1,5 +1,6 @@
 import { DirectoryMetrics } from "@/components/DirectoryMetrics";
 import type { Metadata } from "next";
+import { DATASET_STATS } from "@/lib/clinics";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
@@ -15,11 +16,11 @@ const editorial = Newsreader({
 
 export const metadata: Metadata = {
   title: {
-    default: "Bulk Billing GP Near Me Australia — 4,088 Clinics | TrueBulkBill AU",
+    default: "Find a Bulk Billing GP Near Me | TrueBulkBill AU",
     template: "%s | TrueBulkBill AU",
   },
   description:
-    "Independent directory of 100% Bulk Billing GPs, Medicare Urgent Care Clinics, and Medicare-eligible MRI/PET scanners across 1,892 Australian suburbs. Sourced from public Dept of Health & Healthdirect data.",
+    "Compare bulk billing and conditional GP fees, Medicare Urgent Care Clinics and MRI/PET sites across Australia. Check fees and Medicare eligibility with the provider before booking.",
   keywords: [
     "bulk billing gp near me",
     "bulk billing doctors near me",
@@ -33,22 +34,27 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_AU",
     siteName: "TrueBulkBill AU",
-    title: "Bulk Billing GP Near Me Australia — Independent Directory (4,088 Clinics)",
+    title: "Find a Bulk Billing GP Near Me — Independent Directory",
     description:
-      "Search 3,337 Bulk Billing GPs, 137 Medicare Urgent Care Clinics, and 560 MRI/PET imaging centres across Australia. Free independent directory, zero lead forms.",
+      `Search ${DATASET_STATS.byCategory.gp.toLocaleString()} listed GP clinics, ${DATASET_STATS.byCategory["urgent-care"].toLocaleString()} Medicare Urgent Care Clinics and MRI/PET sites across Australia. Confirm fees before booking.`,
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-AU" className={`${ui.variable} ${editorial.variable}`}>
+      <head>
+        <link rel="describedby" type="text/plain" href="/llms.txt" />
+        <link rel="service-doc" type="text/markdown" href="/AGENTS.md" />
+        <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/openapi.json" />
+      </head>
       <body className="flex min-h-dvh flex-col antialiased">
         <DirectoryMetrics />
         <SiteHeader />
         <main id="main" className="shell flex-1">
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter counts={DATASET_STATS.byState} />
       </body>
     </html>
   );

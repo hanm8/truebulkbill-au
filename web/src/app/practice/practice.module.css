@@ -1,0 +1,132 @@
+.page {
+  max-width: 48rem;
+  margin: 2rem auto 4rem;
+  color: #18372f;
+  line-height: 1.55;
+}
+.eyebrow {
+  color: #21634e;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.page h1 {
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  line-height: 1.12;
+  margin: 0.7rem 0;
+  font-weight: 750;
+}
+.page h2,
+.panel legend {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.intro {
+  color: #465e55;
+  margin-bottom: 1.6rem;
+}
+.form {
+  display: grid;
+  gap: 1rem;
+}
+.panel {
+  min-width: 0;
+  border: 1px solid #cadbd2;
+  border-radius: 1rem;
+  background: #fff;
+  padding: clamp(1rem, 3vw, 1.7rem);
+}
+.panel legend {
+  padding: 0 0.35rem;
+  color: #18372f;
+}
+.field {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.9rem 0;
+  font-weight: 650;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 2.8rem;
+  border: 1px solid #9eb5a8;
+  border-radius: 0.55rem;
+  padding: 0.65rem;
+  background: white;
+  color: #18372f;
+  font: inherit;
+  font-weight: 400;
+}
+.field small {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: #465e55;
+}
+.checks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.checks label,
+.attest {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  cursor: pointer;
+}
+.checks input,
+.attest input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.2rem;
+  flex: 0 0 auto;
+  accent-color: #146449;
+}
+.primary {
+  display: inline-block;
+  margin-top: 1rem;
+  background: #146449;
+  color: #fff;
+  border: 0;
+  border-radius: 0.6rem;
+  padding: 0.8rem 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.page :focus-visible {
+  outline: 3px solid #288a69;
+  outline-offset: 3px;
+}
+.error {
+  color: #a32626;
+  margin-top: 0.8rem;
+}
+@media (max-width: 540px) {
+  .page {
+    margin: 1.2rem auto 2.5rem;
+  }
+  .primary {
+    width: 100%;
+  }
+}
+.conditions {
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #f1f7f3;
+}
+.conditions p,
+.notice {
+  color: #36574a;
+  font-size: 0.92rem;
+}
+.notice {
+  margin-bottom: 1rem;
+}

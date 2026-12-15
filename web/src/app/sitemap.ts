@@ -1,3 +1,4 @@
+import { localFeePages, localGPPath, questionSlugs } from "@/lib/fee-questions";
 import type { MetadataRoute } from "next";
 import { ALL_SUBURBS, STATE_META } from "@/lib/clinics";
 import { SITE_URL } from "@/lib/i18n";
@@ -31,7 +32,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...bilingualEntry("/privacy", 0.3, "weekly"),
   ];
 
-  // SEO landing pages: 8 capital-city hubs + 5 national care hubs / guide (EN + ZH = 26 URLs).
+  for (const question of questionSlugs) {
+    entries.push(...bilingualEntry("/guides/" + question, 0.85, "weekly"));
+  }
+  for (const suburb of Object.keys(localFeePages)) {
+    entries.push(...bilingualEntry(localGPPath(suburb), 0.85, "weekly"));
+  }
+
   for (const slug of CITY_SLUGS) {
     entries.push(...bilingualEntry(cityPath(slug), 0.9, "weekly"));
   }

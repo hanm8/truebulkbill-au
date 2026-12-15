@@ -70,7 +70,7 @@ export function ShareSuburbCard({ suburb, clinics, dataDate, locale = "en" }: Sh
       muted,
     );
     const stats = [
-      [suburb.gpCount, isZh ? "全额报销 GP" : "Bulk billing GPs"],
+      [suburb.gpCount, isZh ? "GP 诊所" : "Listed GPs"],
       [suburb.uccCount, isZh ? "紧急护理中心" : "Urgent care"],
       [suburb.mriCount + suburb.petCount, "MRI / PET"],
     ];

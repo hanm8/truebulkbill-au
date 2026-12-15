@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Your Health Place Medical Centre",
+    "address": "1176 Glen Huntly Road Glen Huntly VIC 3163",
+    "suburb": "Glen Huntly",
+    "postcode": "3163",
+    "lat": -37.88971,
+    "lng": 145.04329,
+    "website": "https://yourhealthplace.com.au/glen-huntly/",
+    "phone": "03 9939 3909",
+    "bookingUrl": "https://www.hotdoc.com.au/medical-centres/glen-huntly-VIC-3163/your-health-place-medical-centre1/doctors",
+    "slug": null,
+    "government": false,
+    "gaId": null,
+    "key": "3ee314ceaca5e3894c03",
+    "feesUrl": "https://yourhealthplace.com.au/glen-huntly/fees/",
+    "aliasSlugs": [],
+    "needsReview": false
+  }
+]

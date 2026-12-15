@@ -23,6 +23,17 @@ export function SiteHeader() {
     return () => document.removeEventListener("pointerdown", close);
   }, [zh]);
 
+  if (route === "/practice") {
+    return (
+      <header className="mast">
+        <div className="shell">
+          <a className="brand" href="/"><HeartPulse aria-hidden />TrueBulkBill<span>AU</span></a>
+          <span className="text-xs font-semibold text-emerald-900">Clinic portal</span>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="mast" lang={zh ? "zh-Hans-AU" : "en-AU"}>
       <a href="#main" className="skip">
@@ -68,14 +79,14 @@ export function SiteHeader() {
             </div>
           </details>
           <Link
-            href={withLocale(locale, "/tools/gap-fee-calculator")}
-            aria-current={route.startsWith("/tools/") ? "page" : undefined}
+            href={withLocale(locale, "/guides/who-is-eligible-for-bulk-billing")}
+            aria-current={route.endsWith("/who-is-eligible-for-bulk-billing") ? "page" : undefined}
           >
-            {zh ? "费用计算器" : "Gap calculator"}
+            {zh ? "免自付条件" : "Eligibility"}
           </Link>
           <Link
             href={withLocale(locale, "/guides/what-is-bulk-billing-australia")}
-            aria-current={route.startsWith("/guides/") ? "page" : undefined}
+            aria-current={route.endsWith("/what-is-bulk-billing-australia") ? "page" : undefined}
           >
             {zh ? "报销攻略" : "Guide"}
           </Link>

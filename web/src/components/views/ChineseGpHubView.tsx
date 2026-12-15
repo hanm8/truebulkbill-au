@@ -27,7 +27,7 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
   const booking = CHINESE_CLINICS.filter((c) => Boolean(c.bookingUrl)).length;
   const checked = WEBSITE_CHECKED_COUNT;
   const date = DATASET_STATS.dataDate;
-  const crumb = isZh ? "国语 / 粤语 Bulk Billing GP" : "Mandarin & Cantonese bulk billing GPs";
+  const crumb = isZh ? "国语 / 粤语 GP" : "Mandarin & Cantonese GPs";
 
   // Chinese-community suburbs: only those with a live suburb page, with real counts.
   const hubs = NATIONWIDE_CHINESE_HUBS.flatMap((hub) => {
@@ -40,12 +40,12 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
   const faqs: Faq[] = isZh
     ? [
         {
-          q: "澳洲哪里有说中文的 Bulk Billing 家庭医生？",
-          a: "本页列出 " + fmt(total) + " 家网站注明提供国语或粤语服务的诊所，其中 " + fmt(gp) + " 家是列入公开 Bulk Billing 名单的 GP 诊所，按州分组。",
+          q: "澳洲哪里有说中文的家庭医生？",
+          a: "本页列出 " + fmt(total) + " 家网站注明提供国语或粤语服务的诊所，其中 " + fmt(gp) + " 家是 GP 诊所，按州分组。",
         },
         {
           q: "怎么确认能看到说中文的医生？",
-          a: "诊所网站注明有中文医生，不代表每位医生、每天都能说中文。预约时请直接说明需要国语或粤语医生，并确认该医生当天是否 Bulk Billing。",
+          a: "诊所网站注明有中文医生，不代表每位医生、每天都能说中文。预约时请说明需要国语或粤语医生，并确认本次服务的自付费用。",
         },
         {
           q: "中文服务信息是怎么得出的？",
@@ -53,17 +53,17 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
         },
         {
           q: "TrueBulkBill AU 是政府网站吗？",
-          a: "不是。TrueBulkBill AU 是独立的免费诊所名录，数据来自澳洲联邦卫生部与 Healthdirect 的公开数据集。",
+          a: "不是。TrueBulkBill AU 是独立的诊所名录。预约前请确认费用。",
         },
       ]
     : [
         {
-          q: "Where can I find a Chinese-speaking bulk billing GP in Australia?",
-          a: "This page lists " + fmt(total) + " clinics whose websites mention Mandarin or Cantonese, " + fmt(gp) + " of them GP clinics on the public bulk billing listing, grouped by state.",
+          q: "Where can I find a Chinese-speaking GP in Australia?",
+          a: "This page lists " + fmt(total) + " clinics whose websites mention Mandarin or Cantonese, " + fmt(gp) + " of them GP clinics, grouped by state.",
         },
         {
           q: "How do I make sure I see a Mandarin or Cantonese speaking doctor?",
-          a: "A clinic website listing Chinese does not mean every doctor speaks it every day. Ask for a Mandarin or Cantonese speaking doctor when you book, and confirm that doctor bulk bills.",
+          a: "A clinic website listing Chinese does not mean every doctor speaks it every day. Ask for a Mandarin or Cantonese speaking doctor when you book, and confirm the fees and whether that doctor bulk bills your appointment.",
         },
         {
           q: "How do you know which clinics speak Chinese?",
@@ -71,7 +71,7 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
         },
         {
           q: "Is TrueBulkBill AU a government website?",
-          a: "No. TrueBulkBill AU is an independent free directory sourced from public Australian Department of Health & Healthdirect datasets.",
+          a: "No. TrueBulkBill AU is an independent clinic directory. Confirm fees before booking.",
         },
       ];
 
@@ -79,7 +79,7 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
     breadcrumbLd(locale, [{ name: crumb, path }]),
     clinicListLd(
       locale,
-      isZh ? "提供国语或粤语服务的 Bulk Billing 诊所" : "Bulk billing clinics listing Mandarin or Cantonese",
+      isZh ? "提供国语或粤语服务的诊所" : "Clinics listing Mandarin or Cantonese",
       CHINESE_CLINICS
     ),
     faqLd(faqs)
@@ -91,7 +91,7 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
       <Crumbs locale={locale} trail={[{ name: crumb, path }]} />
       <HubHeader
         locale={locale}
-        title={isZh ? "澳洲中文 Bulk Billing 家庭医生：国语与粤语诊所" : "Mandarin and Cantonese speaking bulk billing GPs in Australia"}
+        title={isZh ? "澳洲中文家庭医生：国语与粤语诊所" : "Mandarin and Cantonese speaking GPs in Australia"}
         image="/images/community-australia.jpg"
         imageAlt={isZh ? "澳洲社区诊所街景" : "Australian community clinic street"}
       >
@@ -99,13 +99,13 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
           {isZh ? (
             <>
               <strong>{fmt(total)}</strong> 家诊所的网站注明提供中文服务（{fmt(mandarin)} 家国语、{fmt(cantonese)}{" "}
-              家粤语），其中 {fmt(gp)} 家是 Bulk Billing GP 诊所，{fmt(weekend)} 家周末营业，{fmt(booking)}{" "}
+              家粤语），其中 {fmt(gp)} 家是 GP 诊所，{fmt(weekend)} 家周末营业，{fmt(booking)}{" "}
               家可在线预约。
             </>
           ) : (
             <>
               <strong>{fmt(total)}</strong> clinics list Chinese-speaking doctors on their websites ({fmt(mandarin)}{" "}
-              Mandarin, {fmt(cantonese)} Cantonese). {fmt(gp)} are bulk billing GP clinics, {fmt(weekend)} open on
+              Mandarin, {fmt(cantonese)} Cantonese). {fmt(gp)} are GP clinics, {fmt(weekend)} open on
               weekends and {fmt(booking)} take online bookings.
             </>
           )}
@@ -152,7 +152,7 @@ export function ChineseGpHubView({ locale }: { locale: Locale }) {
         </h2>
         <p className="mt-1 mb-4 text-sm text-slate-600">
           {isZh
-            ? "预约时请说明需要国语或粤语医生，医生排班每天不同。"
+            ? "预约时请说明需要国语或粤语医生，医生排班每天不同。请同时确认自付费用。"
             : "Ask for a Mandarin or Cantonese speaking doctor when you book, because rosters vary by day."}
         </p>
         <StateGroups

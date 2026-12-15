@@ -1,3 +1,4 @@
+import { FeeLinks } from "./FeeQuestionView";
 import Link from "next/link";
 import { DATASET_STATS } from "@/lib/clinics";
 import { SITE_URL, withLocale, type Locale } from "@/lib/i18n";
@@ -455,6 +456,7 @@ export function BulkBillingGuideView({ locale }: { locale: Locale }) {
       </article>
 
       <IndependentNote locale={locale} />
+      <FeeLinks locale={locale}/>
       <ExploreLinks locale={locale} skipHub="guide" />
     </div>
   );
