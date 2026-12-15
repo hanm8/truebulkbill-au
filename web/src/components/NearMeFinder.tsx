@@ -1,7 +1,7 @@
 "use client";
+import { track } from "@/lib/track";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import {
   Search,
   LocateFixed,
@@ -24,16 +24,24 @@ import {
 import { ClinicCard } from "./ClinicCard";
 import { ClinicMap, type MapClinic } from "./ClinicMap";
 import type { ClinicWithDistance } from "@/lib/clinics";
-import { withLocale, type Locale } from "@/lib/i18n";
+import { localizeStateCapital, type Locale } from "@/lib/i18n";
 import { STATE_META } from "@/lib/states";
 
 interface Props {
-  initialClinics: ClinicWithDistance[];
-  initialTotal: number;
   locale: Locale;
   suburbs: [string, string, string][];
   stats: { date: string; count: number; suburbs: number; sites?: number };
 }
+const cityPostcodes: Record<string, string> = {
+  VIC: "3000",
+  NSW: "2000",
+  ACT: "2601",
+  SA: "5000",
+  NT: "0800",
+  WA: "6000",
+  QLD: "4000",
+  TAS: "7000",
+};
 const categories = [
   ["all", "All clinics", "全部诊所", LayoutGrid],
   ["gp", "Bulk billing GPs", "全额报销家庭医生", Stethoscope],
@@ -57,9 +65,36 @@ const defaults = {
   weekendOnly: false,
   onlineBookingOnly: false,
 };
-type Result = { results: ClinicWithDistance[]; total: number; resolvedLocation?: string };
+type Result = {
+  results: ClinicWithDistance[];
+  total: number;
+  resolvedLocation?: string;
+  alternatives?: [string, string, string][];
+  approximate?: boolean;
+};
 
-export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, stats }: Props) {
+// The history entry only contains a random handle. Data lives in this document for
+// a single return trip, never in the URL, cookies, sessionStorage or localStorage.
+let lastResults:
+  | {
+      handle: string;
+      expires: number;
+      query: string;
+      filters: typeof defaults;
+      coords: { lat: number; lng: number } | null;
+      limit: number;
+      result: Result;
+      scrollY: number;
+    }
+  | undefined;
+let expiryTimer: number | undefined;
+
+// Keep typed queries and precise coordinates out of request URLs and referrer logs.
+function findClinics(params: URLSearchParams, signal: AbortSignal) {
+  return fetch("/api/clinics", { method: "POST", body: params, signal, cache: "no-store" });
+}
+
+export function NearMeFinder({ locale, suburbs, stats }: Props) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
   const [query, setQuery] = useState("");
@@ -67,8 +102,8 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [map, setMap] = useState(false);
   const [expand, setExpand] = useState(false);
-  const [limit, setLimit] = useState(initialClinics.length);
-  const [result, setResult] = useState<Result>({ results: initialClinics, total: initialTotal });
+  const [limit, setLimit] = useState(36);
+  const [result, setResult] = useState<Result>({ results: [], total: 0 });
   const [mapPins, setMapPins] = useState<MapClinic[] | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
   const [error, setError] = useState("");
@@ -78,25 +113,89 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
   const [submit, setSubmit] = useState(0);
   const [suggest, setSuggest] = useState(false);
   const [highlight, setHighlight] = useState(-1);
+  const restoring = useRef(false);
   const geoId = useRef(0);
+  const stage = useRef<"typing" | "submitted" | "refined" | "more">("typing");
   const results = useRef<HTMLDivElement>(null);
-  const q = query.trim().toLowerCase();
+  const q = query
+    .trim()
+    .toLowerCase()
+    .replace(/[,\s]+/g, " ");
+  const browsing = !submit && !q && filters === defaults && !coords;
+  function rememberResults(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.button ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.defaultPrevented ||
+      loading ||
+      !(event.target instanceof Element) ||
+      !event.target.closest('a[href*="/clinic/"]')
+    )
+      return;
+    try {
+      const handle = crypto.randomUUID();
+      window.history.replaceState({ ...window.history.state, finderHandle: handle }, "");
+      window.clearTimeout(expiryTimer);
+      lastResults = {
+        handle,
+        expires: Date.now() + 600000,
+        query,
+        filters,
+        coords,
+        limit,
+        result,
+        scrollY: window.scrollY,
+      };
+      expiryTimer = window.setTimeout(() => {
+        lastResults = undefined;
+      }, 600000);
+    } catch {
+      /* A browser without history access can still open the clinic. */
+    }
+  }
+  useLayoutEffect(() => {
+    const saved = lastResults;
+    if (!saved || saved.handle !== window.history.state?.finderHandle || saved.expires <= Date.now()) return;
+    window.clearTimeout(expiryTimer);
+    lastResults = undefined;
+    restoring.current = true;
+    setQuery(saved.query);
+    setFilters(saved.filters);
+    setCoords(saved.coords);
+    setLimit(saved.limit);
+    setResult(saved.result);
+    setSubmit(1);
+    requestAnimationFrame(() => window.scrollTo({ top: saved.scrollY, behavior: "instant" }));
+    track("results_restored");
+  }, []);
   const choices =
     suggest && q
       ? suburbs
           .filter(
             ([name, state, postcode]) =>
               (!filters.state || filters.state === state) &&
-              (name.toLowerCase().startsWith(q) || postcode.startsWith(q)),
+              (`${name} ${state} ${postcode}`.toLowerCase().startsWith(q) || postcode.startsWith(q)),
           )
+          .sort(([a], [b]) => Number(b.toLowerCase() === q) - Number(a.toLowerCase() === q))
           .slice(0, 5)
       : [];
   const category = categories.find(([key]) => key === filters.category)!;
   const change = (next: Partial<typeof defaults>) => {
+    stage.current = "refined";
+    const key = Object.keys(next)[0];
+    if (key !== "state" || next.state)
+      track("filter_changed", {
+        filter: key === "onlineBookingOnly" ? "booking" : key === "weekendOnly" ? "weekend" : "other",
+        value: key === "onlineBookingOnly" || key === "weekendOnly" ? (next[key] ? "on" : "off") : undefined,
+      });
     setFilters((old) => ({ ...old, ...next }));
     setLimit(36);
   };
   const edit = (value: string) => {
+    stage.current = "typing";
     geoId.current++;
     setLocationError("");
     setLocating(false);
@@ -109,20 +208,26 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
     setSuggest(false);
     setExpand(false);
     setHighlight(-1);
+    setLoading(true);
+    stage.current = "submitted";
+    track("search_submitted");
     setSubmit((n) => n + 1);
     results.current?.focus({ preventScroll: true });
     results.current?.scrollIntoView({ block: "start" });
   };
-  const choose = ([name, state]: string[]) => {
-    edit(name + " " + state);
+  const choose = ([name, state, postcode]: string[]) => {
+    track("suggestion_selected");
+    edit([name, state, postcode].join(" "));
     showResults();
   };
   const locate = () => {
     setSuggest(false);
+    track("location_requested");
     const id = ++geoId.current;
     const failed = () => {
       if (id !== geoId.current) return;
       setLocating(false);
+      track("location_failed");
       setLocationError(
         t("Location unavailable. Enter your suburb or postcode instead.", "无法获取定位，请输入城区或邮编。"),
       );
@@ -135,6 +240,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       ({ coords }) => {
         if (id !== geoId.current) return;
         setLocating(false);
+        track("location_resolved");
         setCoords({ lat: coords.latitude, lng: coords.longitude });
         change({ state: "" });
         setQuery("");
@@ -146,7 +252,15 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
   };
 
   useEffect(() => {
-    if (!submit && !query && filters === defaults && !coords && limit === initialClinics.length) return;
+    if (browsing) {
+      setLoading(false);
+      return;
+    }
+    if (restoring.current) {
+      restoring.current = false;
+      return;
+    }
+    const phase = stage.current;
     const abort = new AbortController();
     setLoading(true);
     setError("");
@@ -163,12 +277,30 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
           params.set("radiusKm", "20");
         }
         try {
-          const response = await fetch("/api/clinics?" + params, { signal: abort.signal });
+          const response = await findClinics(params, abort.signal);
           if (!response.ok) throw new Error();
           const next: Result = await response.json();
-          if (!abort.signal.aborted) setResult(next);
+          if (!abort.signal.aborted) {
+            setResult(next);
+            if (next.alternatives?.length) track("area_choice_shown", { phase });
+            else
+              track("results_loaded", {
+                phase,
+                range:
+                  next.total === 0
+                    ? "zero"
+                    : next.total === 1
+                      ? "one"
+                      : next.total <= 5
+                        ? "2-5"
+                        : next.total <= 20
+                          ? "6-20"
+                          : "21+",
+              });
+          }
         } catch {
           if (!abort.signal.aborted) {
+            track("search_failed");
             setError(zh ? "暂时无法加载结果，请重新搜索。" : "Unable to load results. Please search again.");
             setResult({ results: [], total: 0 });
           }
@@ -176,18 +308,24 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
           if (!abort.signal.aborted) setLoading(false);
         }
       },
-      query ? 220 : 0,
+      query && phase === "typing" ? 220 : 0,
     );
     return () => {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, filters, coords, limit, zh, submit, initialClinics.length]);
+  }, [query, filters, coords, limit, zh, submit, browsing]);
 
   // When Map view is active, fetch ALL matching clinic coordinates (mode=map) so cluster numbers match total 1:1
   useEffect(() => {
-    if (!map) return;
+    if (!map || loading || !result.total) return;
+    if (result.total === result.results.length) {
+      setMapPins(result.results);
+      setMapLoading(false);
+      return;
+    }
     const abort = new AbortController();
+    setMapPins(null);
     setMapLoading(true);
     const params = new URLSearchParams({ mode: "map" });
     if (query.trim()) params.set("q", query.trim());
@@ -199,7 +337,7 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       params.set("lng", String(coords.lng));
       params.set("radiusKm", "20");
     }
-    fetch("/api/clinics?" + params, { signal: abort.signal })
+    findClinics(params, abort.signal)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((next: { results: MapClinic[] }) => {
         if (!abort.signal.aborted) setMapPins(next.results || []);
@@ -211,11 +349,31 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
         if (!abort.signal.aborted) setMapLoading(false);
       });
     return () => abort.abort();
-  }, [map, query, filters, coords, submit]);
+  }, [map, query, filters, coords, submit, loading, result]);
 
+  const refine = () => {
+    track("search_edited");
+    const input = document.getElementById("clinic-search-input") as HTMLInputElement | null;
+    input?.focus({ preventScroll: true });
+    input?.select();
+    input?.scrollIntoView({ block: "center" });
+  };
+  const clearExtras = () => {
+    stage.current = "refined";
+    track("filters_cleared");
+    setLimit(36);
+    setFilters((old) => ({
+      ...defaults,
+      category: old.category,
+      bulkOnly: old.category === "gp" && old.bulkOnly,
+    }));
+  };
   const reset = () => {
-    edit("");
-    setFilters({ ...defaults, category: "all", bulkOnly: false });
+    track("search_reset");
+    stage.current = "refined";
+    setFilters(defaults);
+    setLimit(36);
+    setExpand(false);
     setSuggest(false);
   };
   const date = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-AU", {
@@ -230,119 +388,128 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       <div className="daylight">
         <div className="hero-split">
           <div className="welcome">
-          <h1>{t("Find a bulk billing GP", "查找全额报销家庭医生")}</h1>
-          <p>
-            {t(
-              "Search GPs, urgent care and Medicare imaging across Australia.",
-              "查询全澳 Bulk Billing 诊所、紧急护理中心和 Medicare 影像检查。",
-            )}
-          </p>
-          <search>
-            <form
-              className="searchline"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (choices[highlight]) choose(choices[highlight]);
-                else showResults();
-              }}
-            >
-              <div className="entry">
-                <label className="visually-hidden" htmlFor="clinic-search-input">
-                  {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
-                </label>
-                <MapPin size={21} aria-hidden />
-                <input
-                  id="clinic-search-input"
-                  name="q"
-                  type="search"
-                  role="combobox"
-                  value={query}
-                  placeholder={t("Suburb, postcode or clinic name", "输入英文城区名、邮编或诊所名称")}
-                  spellCheck={false}
-                  autoComplete="off"
-                  enterKeyHint="search"
-                  aria-autocomplete="list"
-                  aria-controls="places"
-                  aria-expanded={!!choices.length}
-                  aria-activedescendant={choices[highlight] ? "place-" + highlight : undefined}
-                  onChange={(e) => {
-                    edit(e.target.value);
-                    setSuggest(true);
-                  }}
-                  onFocus={() => setSuggest(true)}
-                  onBlur={() => {
-                    setSuggest(false);
-                    setHighlight(-1);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.nativeEvent.isComposing) return;
-                    if (e.key === "Escape" && suggest) {
-                      e.preventDefault();
+            <h1>{t("Find a bulk billing GP", "查找全额报销家庭医生")}</h1>
+            <p>
+              {t(
+                "Search GPs, urgent care and Medicare imaging across Australia.",
+                "查询全澳 Bulk Billing 诊所、紧急护理中心和 Medicare 影像检查。",
+              )}
+            </p>
+            <search>
+              <form
+                className="searchline"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (choices[highlight]) choose(choices[highlight]);
+                  else showResults();
+                }}
+              >
+                <div className="entry">
+                  <label className="visually-hidden" htmlFor="clinic-search-input">
+                    {t("Suburb, postcode or clinic name", "城区、邮编或诊所名称")}
+                  </label>
+                  <MapPin size={21} aria-hidden />
+                  <input
+                    id="clinic-search-input"
+                    name="q"
+                    type="search"
+                    role="combobox"
+                    value={query}
+                    placeholder={t("Suburb, postcode or clinic name", "输入英文城区名、邮编或诊所名称")}
+                    spellCheck={false}
+                    autoComplete="off"
+                    enterKeyHint="search"
+                    aria-autocomplete="list"
+                    aria-controls="places"
+                    aria-expanded={!!choices.length}
+                    aria-activedescendant={choices[highlight] ? "place-" + highlight : undefined}
+                    onChange={(e) => {
+                      edit(e.target.value);
+                      setSuggest(true);
+                    }}
+                    onFocus={() => {
+                      track("search_started");
+                      setSuggest(true);
+                    }}
+                    onBlur={() => {
                       setSuggest(false);
                       setHighlight(-1);
-                    }
-                    if (choices.length && ["ArrowUp", "ArrowDown"].includes(e.key)) {
-                      e.preventDefault();
-                      setHighlight(
-                        e.key === "ArrowDown"
-                          ? (highlight + 1) % choices.length
-                          : highlight <= 0
-                            ? choices.length - 1
-                            : highlight - 1,
-                      );
-                    }
-                  }}
-                />
-                <ul
-                  id="places"
-                  role="listbox"
-                  aria-label={t("Suburb suggestions", "城区建议")}
-                  hidden={!choices.length}
-                >
-                  {choices.map(([name, state, postcode], i) => (
-                    <li
-                      key={i}
-                      id={"place-" + i}
-                      role="option"
-                      aria-selected={highlight === i}
-                      onPointerDown={(e) => e.preventDefault()}
-                      onClick={() => choose([name, state])}
-                    >
-                      <MapPin size={16} aria-hidden />
-                      {name} {state}
-                      <span>{postcode}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <button type="submit" className="primary">
-                <Search size={18} aria-hidden />
-                {t("Search", "搜索")}
-              </button>
-              <button type="button" className="gps" onClick={locate} disabled={locating}>
-                <LocateFixed size={19} aria-hidden />
-                {locating ? t("Locating…", "定位中…") : t("Near me", "定位附近")}
-              </button>
-            </form>
-          </search>
-          {locationError && (
-            <p className="error" role="alert">
-              {locationError}
-            </p>
-          )}
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
+                      if (e.key === "Escape" && suggest) {
+                        e.preventDefault();
+                        setSuggest(false);
+                        setHighlight(-1);
+                      }
+                      if (choices.length && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+                        e.preventDefault();
+                        setHighlight(
+                          e.key === "ArrowDown"
+                            ? (highlight + 1) % choices.length
+                            : highlight <= 0
+                              ? choices.length - 1
+                              : highlight - 1,
+                        );
+                      }
+                    }}
+                  />
+                  <ul
+                    id="places"
+                    role="listbox"
+                    aria-label={t("Suburb suggestions", "城区建议")}
+                    hidden={!choices.length}
+                  >
+                    {choices.map(([name, state, postcode], i) => (
+                      <li
+                        key={i}
+                        id={"place-" + i}
+                        role="option"
+                        aria-selected={highlight === i}
+                        onPointerDown={(e) => e.preventDefault()}
+                        onClick={() => choose([name, state, postcode])}
+                      >
+                        <MapPin size={16} aria-hidden />
+                        {name} {state}
+                        <span>{postcode}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <button type="submit" className="primary">
+                  <Search size={18} aria-hidden />
+                  {t("Search", "搜索")}
+                </button>
+                <button type="button" className="gps" onClick={locate} disabled={locating}>
+                  <LocateFixed size={19} aria-hidden />
+                  {locating ? t("Locating…", "定位中…") : t("Near me", "定位附近")}
+                </button>
+              </form>
+            </search>
+            {locationError && (
+              <p className="error" role="alert">
+                {locationError}
+              </p>
+            )}
           </div>
 
           <figure className="hero-photo">
-            <img
-              src="/images/hero-au-clinic.jpg"
-              alt={t(
-                "Sunlit modern Australian family medical clinic reception with a doctor welcoming a family",
-                "澳洲阳光现代家庭诊所前台，家庭医生正热情接待一家人",
-              )}
-              width={1200}
-              height={900}
-              fetchPriority="high"
-            />
+            <picture>
+              <source
+                media="(max-width: 760px)"
+                srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+              />
+              <img
+                src="/images/hero-au-clinic.jpg"
+                alt={t(
+                  "Sunlit modern Australian family medical clinic reception with a doctor welcoming a family",
+                  "澳洲阳光现代家庭诊所前台，家庭医生正热情接待一家人",
+                )}
+                width={1200}
+                height={900}
+                fetchPriority="high"
+              />
+            </picture>
             <figcaption>
               <ShieldCheck size={15} aria-hidden />
               <span>
@@ -453,104 +620,226 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
             </select>
           </div>
         </aside>
-        <div className="results" ref={results} tabIndex={-1}>
-          <div className="resultbar">
-            <div aria-live="polite" aria-atomic="true">
-              <h2>
-                {loading
-                  ? t("Searching…", "搜索中…")
-                  : zh
-                    ? number(result.total) + " 家诊所"
-                    : number(result.total) + (result.total === 1 ? " clinic" : " clinics")}
-              </h2>
-              <p>
-                {coords
-                  ? t("Within 20 km of you", "您附近 20 公里内")
-                  : result.resolvedLocation
-                    ? t("Within 25 km of ", "方圆 25 公里内 · ") + result.resolvedLocation
-                    : filters.state || t("Across Australia", "全澳洲")}
-                {result.total > 0 &&
-                  !loading &&
-                  (zh ? " · 显示 " + result.results.length + " 家" : " · Showing " + result.results.length)}
-              </p>
-            </div>
-            <div className="switch">
-              <button aria-pressed={!map} onClick={() => setMap(false)}>
-                <List size={17} aria-hidden />
-                {t("List", "列表")}
-              </button>
-              <button aria-pressed={map} onClick={() => setMap(true)}>
-                <MapIcon size={17} aria-hidden />
-                {t("Map", "地图")}
-              </button>
-            </div>
-          </div>
-          <div className="chips" role="group" aria-label={t("Remove filters", "移除筛选条件")}>
-            {filters.category !== "all" && (
-              <button
-                onClick={() =>
-                  change({ category: "all", bulkOnly: filters.category === "gp" ? false : filters.bulkOnly })
-                }
-              >
-                {t(category[1], category[2])}
-                <X />
-              </button>
-            )}
-            {features
-              .filter(([key]) => filters[key] && !(key === "bulkOnly" && filters.category === "gp"))
-              .map(([key, en, cn]) => (
-                <button key={key} onClick={() => change({ [key]: false })}>
-                  {t(en, cn)}
-                  <X />
-                </button>
-              ))}
-            {filters.state && (
-              <button onClick={() => change({ state: "" })}>
-                {filters.state}
-                <X />
-              </button>
-            )}
-            {(q || coords) && (
-              <button onClick={() => edit("")}>
-                {coords ? t("Near me", "附近") : query}
-                <X />
-              </button>
-            )}
-          </div>
-          <div aria-busy={loading} className="grid gap-4">
-            {!result.results.length ? (
-              <div className="empty" role="status">
-                {error ||
-                  t(
-                    "No matches. Try another postcode or clear the filters.",
-                    "未找到结果，请尝试其他邮编或清除筛选。",
-                  )}
-                <button onClick={reset}>{t("Reset filters", "清除筛选")}</button>
+        <div className="results" ref={results} tabIndex={-1} onClickCapture={rememberResults}>
+          {browsing ? (
+            <div className="city-start">
+              <h2 className="section-title font-bold">{t("Browse GPs by city", "按城市查找家庭医生")}</h2>
+              <p>{t("See clinics within 25 km of the city centre.", "查看市中心周边 25 公里内的诊所。")}</p>
+              <div>
+                {Object.values(STATE_META).map(({ code, capital }) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => {
+                      track("city_selected");
+                      edit([capital, code, cityPostcodes[code]].join(" "));
+                      showResults();
+                    }}
+                  >
+                    {localizeStateCapital(code, capital, locale)}
+                  </button>
+                ))}
               </div>
-            ) : map ? (
-              <ClinicMap
-                clinics={mapPins ?? result.results}
-                locale={locale}
-                heightClass="h-[480px]"
-                autoLoad
-                loading={mapLoading}
-              />
-            ) : (
-              result.results.map((c) => <ClinicCard key={c.id} clinic={c} locale={locale} />)
-            )}
-          </div>
-          {result.total > limit && limit < 120 && (
-            <button className="more" disabled={loading} onClick={() => setLimit(Math.min(limit + 36, 120))}>
-              {t("Show more clinics", "显示更多诊所")}
-            </button>
-          )}
-          {result.total > 120 && limit === 120 && (
-            <p className="mt-4">
-              {t(
-                "Showing the first 120. Search a suburb to narrow the list.",
-                "仅显示前 120 家，请输入城区缩小范围。",
+              <button type="button" onClick={showResults}>
+                {t("Browse all GPs", "浏览全澳家庭医生")} →
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="resultbar">
+                <div aria-live="polite" aria-atomic="true">
+                  <h2>
+                    {loading
+                      ? t("Searching…", "搜索中…")
+                      : result.alternatives?.length
+                        ? t("Choose your suburb", "请选择城区")
+                        : zh
+                          ? number(result.total) + " 家诊所"
+                          : number(result.total) + (result.total === 1 ? " clinic" : " clinics")}
+                  </h2>
+                  <p>
+                    {loading
+                      ? null
+                      : result.alternatives?.length
+                        ? t("Several places share this name.", "找到多个同名城区。")
+                        : coords
+                          ? t("Within 20 km of you", "您附近 20 公里内")
+                          : result.resolvedLocation
+                            ? result.resolvedLocation +
+                              (result.approximate
+                                ? t(" · 25 km from postcode centre", " · 邮编中心 25 公里内")
+                                : t(" · 25 km from suburb centre", " · 城区中心 25 公里内"))
+                            : filters.state || t("Across Australia", "全澳洲")}
+                    {result.total > 0 &&
+                      !loading &&
+                      (zh
+                        ? " · 显示 " + result.results.length + " 家"
+                        : " · Showing " + result.results.length)}
+                  </p>
+                </div>
+                <div className="switch">
+                  <button
+                    aria-pressed={!map}
+                    onClick={() => {
+                      track("view_changed", { mode: "list" });
+                      setMap(false);
+                    }}
+                  >
+                    <List size={17} aria-hidden />
+                    {t("List", "列表")}
+                  </button>
+                  <button
+                    aria-pressed={map}
+                    onClick={() => {
+                      if (!map) {
+                        track("view_changed", { mode: "map" });
+                        setMapLoading(true);
+                        setMap(true);
+                      }
+                    }}
+                  >
+                    <MapIcon size={17} aria-hidden />
+                    {t("Map", "地图")}
+                  </button>
+                </div>
+              </div>
+              <div className="chips" role="group" aria-label={t("Remove filters", "移除筛选条件")}>
+                {filters.category !== "all" && (
+                  <button
+                    onClick={() =>
+                      change({
+                        category: "all",
+                        bulkOnly: filters.category === "gp" ? false : filters.bulkOnly,
+                      })
+                    }
+                  >
+                    {t(category[1], category[2])}
+                    <X />
+                  </button>
+                )}
+                {features
+                  .filter(
+                    ([key]) =>
+                      key !== "weekendOnly" &&
+                      key !== "onlineBookingOnly" &&
+                      filters[key] &&
+                      !(key === "bulkOnly" && filters.category === "gp"),
+                  )
+                  .map(([key, en, cn]) => (
+                    <button key={key} onClick={() => change({ [key]: false })}>
+                      {t(en, cn)}
+                      <X />
+                    </button>
+                  ))}
+                {filters.state && (
+                  <button onClick={() => change({ state: "" })}>
+                    {filters.state}
+                    <X />
+                  </button>
+                )}
+                {((q && !result.resolvedLocation && !result.alternatives?.length) || coords) && (
+                  <button onClick={() => edit("")}>
+                    {coords ? t("Near me", "附近") : query}
+                    <X />
+                  </button>
+                )}
+              </div>
+              <div className="fast-options">
+                <button type="button" onClick={refine}>
+                  {t("Edit search", "修改搜索")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={filters.onlineBookingOnly}
+                  onClick={() => change({ onlineBookingOnly: !filters.onlineBookingOnly })}
+                >
+                  {t("Online booking only", "仅可网约")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={filters.weekendOnly}
+                  onClick={() => change({ weekendOnly: !filters.weekendOnly })}
+                >
+                  {t("Weekends", "周末营业")}
+                </button>
+              </div>
+              <div aria-busy={loading} inert={loading || locating} className="grid gap-4">
+                {result.alternatives?.length ? (
+                  <div className="area-choices">
+                    {result.alternatives.map(([name, state, postcode]) => (
+                      <button
+                        key={state + postcode}
+                        type="button"
+                        onClick={() => {
+                          track("area_choice_selected");
+                          choose([name, state, postcode]);
+                        }}
+                      >
+                        <MapPin size={17} aria-hidden /> {name}{" "}
+                        <strong>
+                          {state} {postcode}
+                        </strong>
+                      </button>
+                    ))}
+                  </div>
+                ) : !result.results.length ? (
+                  <div className="empty" role="status">
+                    {error ||
+                      t(
+                        "No matches. Try another postcode or clear the filters.",
+                        "未找到结果，请尝试其他邮编或清除筛选。",
+                      )}
+                    {error ? (
+                      <button onClick={showResults}>{t("Retry", "重试")}</button>
+                    ) : filters.onlineBookingOnly ||
+                      filters.weekendOnly ||
+                      filters.chineseOnly ||
+                      filters.state ? (
+                      <button onClick={clearExtras}>
+                        {t("Keep search, clear extra filters", "保留搜索并清除附加筛选")}
+                      </button>
+                    ) : (
+                      <button onClick={refine}>{t("Change search", "修改搜索")}</button>
+                    )}
+                  </div>
+                ) : map && (loading || mapLoading) ? (
+                  <div role="status" className="empty">
+                    {t("Loading map…", "正在加载地图…")}
+                  </div>
+                ) : map ? (
+                  <ClinicMap
+                    clinics={mapPins ?? result.results}
+                    locale={locale}
+                    heightClass="h-[480px]"
+                    autoLoad
+                    onShowList={() => setMap(false)}
+                  />
+                ) : (
+                  result.results.map((c) => <ClinicCard key={c.id} clinic={c} locale={locale} />)
+                )}
+              </div>
+              {!map && result.total > limit && limit < 120 && (
+                <button
+                  className="more"
+                  disabled={loading}
+                  onClick={() => {
+                    stage.current = "more";
+                    track("more_requested");
+                    setLimit(Math.min(limit + 36, 120));
+                  }}
+                >
+                  {t("Show more clinics", "显示更多诊所")}
+                </button>
               )}
-            </p>
+              {!map && result.total > 120 && limit === 120 && (
+                <p className="mt-4">
+                  {t(
+                    "Showing the first 120. Search a suburb to narrow the list.",
+                    "仅显示前 120 家，请输入城区缩小范围。",
+                  )}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>

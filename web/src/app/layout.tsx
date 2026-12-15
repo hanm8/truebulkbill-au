@@ -1,3 +1,4 @@
+import { DirectoryMetrics } from "@/components/DirectoryMetrics";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-AU" className={`${ui.variable} ${editorial.variable}`}>
       <body className="flex min-h-dvh flex-col antialiased">
+        <DirectoryMetrics />
         <SiteHeader />
         <main id="main" className="shell flex-1">
           {children}

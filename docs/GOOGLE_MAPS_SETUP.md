@@ -1,24 +1,16 @@
-# Google Maps JS API Setup ($0/Month Cost-Guard Playbook)
+# TrueBulkBill map billing safeguards
 
-TrueBulkBill AU supports **real Google Maps JS API** with two built-in billing safeguards:
-1. **Click-to-Load on SEO Pages:** On all 1,892 suburb pages & 4,088 clinic detail pages, Google Maps only loads when a real visitor clicks **"Open Interactive Google Map / 展开 Google 交互地图"** (zero billable map loads burned by Googlebot or list-only readers). On the homepage finder, clicking the **"Map / 地图"** toggle opens Google Maps immediately.
-2. **Automatic $0 Fallback:** If no API key is configured OR if your daily quota cap is reached, `ClinicMap.tsx` seamlessly falls back to Leaflet + OpenStreetMap so the map never breaks.
+Production uses Leaflet and OpenStreetMap. Interactive tiles load only when a visitor opens a map. The directions button is an external link. It does not initialise the Maps JavaScript API.
 
-## 5-Minute Google Cloud Setup (Mathematically Locked at $0/mo)
-1. Open Google Cloud Console → **APIs & Services → Library** → enable **Maps JavaScript API**.
-2. Go to **APIs & Services → Credentials → Create Credentials → API Key**.
-3. **Restrict the key (MANDATORY):**
-   - **Application restrictions → Websites (HTTP referrers):**
-     - `https://truebulkbill.com.au/*` (replace with your domain)
-     - `https://*.vercel.app/*`
-     - `http://localhost:3128/*`
-   - **API restrictions → Restrict key → select ONLY `Maps JavaScript API`.**
-4. **Lock Hard Daily Quota Cap to Stay 100% Free:**
-   - Go to **APIs & Services → Maps JavaScript API → Quotas & System Limits**.
-   - Edit **"Map loads per day"** → set to **`300`** (`300 × 30 = 9,000/mo`, safely under Google's `10,000/mo` free Dynamic Maps tier!).
-   - If a viral post ever exceeds 300 map clicks in a single day, Google pauses billable loads and TrueBulkBill automatically falls back to Leaflet/OSM until midnight — **$0 surprise bill guaranteed!**
-5. Add the key to `/Users/hanma/Developer/truebulkbill/web/.env.local` (for local) and **Vercel Project Environment Variables** (for production):
-   ```bash
-   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=AIzaSy...
-   ```
-   Then rebuild & restart (`npm run build`).
+- Keep NEXT_PUBLIC_GOOGLE_MAPS_ENABLED unset or false. Keep NEXT_PUBLIC_GOOGLE_MAPS_API_KEY out of all deployments. A key alone cannot switch on paid maps.
+- The TrueBulkBill Google Cloud project has no linked billing account. Keep it that way unless the owner changes the spending policy. Do not reuse the demo project or key.
+- Keep the browser key restricted to the Maps JavaScript API and the HTTPS apex and www production domains. Never allow arbitrary preview hosts.
+- The owner requires a hard monthly spending ceiling of $5. Maps does not currently support a dollar-denominated [spend cap](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps). An email alert cannot enforce that ceiling. [Daily quota limits](https://developers.google.com/maps/billing-and-pricing/manage-costs) count requests rather than dollars. They may be unavailable for some APIs. Do not treat a free allowance, an alert or a JavaScript counter as a guarantee.
+- The optional Google adapter requires both the build flag and a browser key. A loader error, authentication error or five seconds without tiles switches to Leaflet. If free tiles fail, addresses and clinic actions remain accessible from the list.
+
+## Release checks
+
+1. Verify that a normal landing or list search makes no requests for external tiles or the Google SDK.
+2. Open the map. Check the Leaflet markers, attribution, contact links and the return to list control.
+3. Block tile requests in a local browser test. Check the recovery message and return to the same results.
+4. Follow the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) when reviewing traffic growth. Do not prefetch or scrape tiles.

@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/track";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -69,7 +70,7 @@ export function GapFeeCalculator({ locale = "en" }: { locale?: Locale }) {
   const annualSavings = outOfPocketPerVisit * visitsNum * famNum;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" onChangeCapture={(e)=>{if(!e.currentTarget.dataset.used){e.currentTarget.dataset.used="1";track("calculator_used")}}}>
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex items-center gap-2 text-emerald-700">

@@ -2,7 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { searchClinics } from "@/lib/clinics";
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
+  return respond(new URL(request.url).searchParams);
+}
+
+export async function POST(request: NextRequest) {
+  if (request.headers.get("sec-fetch-site") === "cross-site" ||
+      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
+      Number(request.headers.get("content-length") || 0) > 4096) {
+    return new Response(null, { status: 400 });
+  }
+  const body = await request.text();
+  if (body.length > 4096) return new Response(null, { status: 413 });
+  return respond(new URLSearchParams(body), true);
+}
+
+function respond(searchParams: URLSearchParams, isPrivate = false) {
   const q = searchParams.get("q") || searchParams.get("suburb") || undefined;
   const state = searchParams.get("state") || undefined;
   const category = searchParams.get("category") || undefined;
@@ -68,7 +82,9 @@ export async function GET(request: NextRequest) {
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control": isPrivate || q || latStr || lngStr
+          ? "private, no-store"
+          : "public, s-maxage=300, stale-while-revalidate=600",
       },
     }
   );

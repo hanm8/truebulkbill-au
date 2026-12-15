@@ -50,8 +50,8 @@ export function PrivacyView({ locale }: { locale: Locale }) {
             <li>
               <strong>{isZh ? "“定位附近 (Near me)” GPS 定位：" : '"Near me" GPS location:'}</strong>{" "}
               {isZh
-                ? "仅在您主动点击定位按钮并授权浏览器权限后获取临时经纬度，用于实时向本站 API 查询附近 20 公里内的诊所距离排序。我们不会将您的精确位置关联到个人身份或长期存档。"
-                : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile."}
+                ? "仅在您主动点击定位按钮并授权浏览器权限后获取临时经纬度，用于实时向本站 API 查询附近 20 公里内的诊所距离排序。打开诊所后，当前标签页仅在内存中保留一次返回所需的搜索条件与结果，最多 10 分钟。不会将精确位置写入浏览器存储或用户档案。"
+                : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile. When opening a clinic, this tab holds the last search and results in memory for one return trip, for up to ten minutes. We do not write your location to browser storage."}
             </li>
             <li>
               <strong>{isZh ? "匿名费用核验打卡（Check-ins）：" : "Anonymous gap-fee check-ins:"}</strong>{" "}
@@ -77,6 +77,13 @@ export function PrivacyView({ locale }: { locale: Locale }) {
               ? "当您浏览或点击加载交互地图时，浏览器会直接向 OpenStreetMap 瓦片服务器或 Google Maps（如已启用）发起地图加载请求，这些第三方服务商将按其各自的隐私政策处理您的浏览器请求与 IP 地址。点击诊所官网或 HotDoc / HealthEngine 预约按钮同样受对应第三方网站隐私政策约束。"
               : "When you view or click to load an interactive map, your browser connects directly to OpenStreetMap tile servers or Google Maps (when enabled), which are governed by their respective privacy policies. External clinic websites and booking platforms (HotDoc, HealthEngine, AutoMed) operate under their own privacy policies."}
           </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-900">{isZh ? "网站使用统计" : "Directory analytics"}</h2>
+          <p>{isZh
+            ? "我们使用美国托管的 PostHog 了解搜索和联系诊所的流程。本站服务器只转发随机会话编号、页面类型、语言、设备类别、来源类别、粗略的结果数量和操作（如查看卡片、点击预约、尝试拨号和提交反馈）。不转发访客 IP、诊所名称、搜索内容、位置、反馈内容或完整网址。无录屏或统计 Cookie。刷新页面或闲置 30 分钟后编号更新。可开启浏览器 GPC 或 DNT 退出。"
+            : "We use US-hosted PostHog to improve directory navigation. Our server forwards a random session ID, page type, language, device and referral categories, grouped result counts and actions such as viewing cards, clicking booking or call links and submitting feedback. We omit visitor IP addresses, clinic names, searches, locations, feedback contents and full URLs from analytics. We use no analytics cookies or session recordings. The ID resets on reload or after 30 minutes of inactivity. We respect Global Privacy Control and Do Not Track."}</p>
         </section>
 
         <section className="space-y-2">
