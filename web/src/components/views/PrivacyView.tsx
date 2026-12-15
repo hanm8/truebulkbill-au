@@ -50,8 +50,8 @@ export function PrivacyView({ locale }: { locale: Locale }) {
             <li>
               <strong>{isZh ? "“定位附近 (Near me)” GPS 定位：" : '"Near me" GPS location:'}</strong>{" "}
               {isZh
-                ? "仅在您主动点击定位按钮并授权浏览器权限后获取临时经纬度，用于实时向本站 API 查询附近 20 公里内的诊所距离排序。我们不会将您的精确位置关联到个人身份或长期存档。"
-                : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile."}
+                ? "仅在您主动点击定位按钮并授权浏览器权限后获取临时经纬度，用于实时向本站 API 查询附近 20 公里内的诊所距离排序。打开诊所后，当前标签页仅在内存中保留一次返回所需的搜索条件与结果，最多 10 分钟。不会将精确位置写入浏览器存储或用户档案。"
+                : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile. When opening a clinic, this tab holds the last search and results in memory for one return trip, for up to ten minutes. We do not write your location to browser storage."}
             </li>
             <li>
               <strong>{isZh ? "匿名费用核验打卡（Check-ins）：" : "Anonymous gap-fee check-ins:"}</strong>{" "}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MapPin, Calculator, BookOpen, Sparkles, ArrowRight } from "lucide-react";
-import { ALL_SUBURBS, DATASET_STATS, STATE_META, searchClinics } from "@/lib/clinics";
+import { ALL_SUBURBS, DATASET_STATS, STATE_META } from "@/lib/clinics";
 import {
   NATIONWIDE_CHINESE_HUBS,
   formatSuburbSummaryLine,
@@ -15,7 +15,6 @@ import { hubPath } from "@/lib/seo-meta";
 
 export function HomeView({ locale }: { locale: Locale }) {
   const isZh = locale === "zh";
-  const initial = searchClinics({ category: "gp", bulkOnly: true, limit: 18 });
 
   const faqSchema = {
     "@context": "https://schema.org",
@@ -80,8 +79,6 @@ export function HomeView({ locale }: { locale: Locale }) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
 
       <NearMeFinder
-        initialClinics={initial.results}
-        initialTotal={initial.total}
         locale={locale}
         suburbs={ALL_SUBURBS.map((s) => [s.suburb, s.state, s.postcode])}
         stats={{

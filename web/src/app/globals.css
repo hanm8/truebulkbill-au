@@ -814,14 +814,14 @@ main table td {
 main table tbody tr:hover {
   background: #f7faf9;
 }
-#fees {
+#reports {
   border-top: 3px solid #3a856d;
   padding: clamp(1rem, 3vw, 2rem);
 }
-#fees > div:first-child > div {
+#reports > div:first-child > div {
   flex: 1 1 22rem;
 }
-#fees > div:first-child h2 {
+#reports > div:first-child h2 {
   font-size: 1.38rem;
   letter-spacing: -0.03em;
 }
@@ -1288,4 +1288,67 @@ body:has(dialog:modal) {
   .fast-options button{font-size:.75rem;padding:0 8px;flex:1 0 auto}
   .clinic-card-body{gap:.6rem}
   .clinic-grid-container{padding:.9rem}
+}
+
+
+/* Use the top of a small screen for search and clinic actions. */
+.local-directory > nav { margin: 0; gap: .35rem; }
+.local-directory > nav a { min-height: 44px; }
+.local-directory .hero-title { font-size: clamp(1.65rem, 3.6vw, 2.75rem); line-height: 1.14; }
+.local-heading {
+  border-radius: 18px;
+  border: 1px solid #cfe5db;
+  padding: clamp(1rem, 2.5vw, 1.65rem);
+  background: linear-gradient(117deg, #eaf6ef, #fbfdfb);
+}
+.local-heading > p { color: #355f51; font-size: .78rem; font-weight: 650; margin-bottom: .35rem; }
+.local-types { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .75rem; }
+.local-types a, .map-toggle, .area-choices button {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  border-radius: 12px;
+  color: #0b5d47;
+  font-weight: 650;
+  background: #fff;
+}
+.local-types a, .area-choices button { border: 1px solid #bfd9cf; padding: 0 .8rem; font-size: .86rem; }
+.local-types strong { color: #40645b; font-variant-numeric: tabular-nums; }
+.local-types a:hover, .map-toggle:hover, .area-choices button:hover { background: #e2f2eb; }
+.map-toggle { width: 100%; padding: .65rem 1rem; font-size: .93rem; }
+.map-toggle span { margin-left: auto; color: #46625b; font-size: .8rem; font-weight: 550; }
+.map-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.area-choices { display: grid; gap: .5rem; }
+.area-choices button { padding-block: .6rem; text-align: left; }
+.area-choices strong { margin-left: auto; white-space: nowrap; }
+.detail-actions a { justify-content: center; }
+.detail-actions svg { flex-shrink: 0; }
+#fees:target { outline: 2px solid var(--green); outline-offset: 3px; }
+.empty button { color: #075f4d; text-decoration: underline; font-weight: 700; margin-top: 8px; }
+@media (max-width: 760px) {
+  .hero-photo { display: none; }
+  .hero-split .welcome p { max-width: none; }
+  .byline > div:nth-child(n+2) { display: none; }
+  .byline { display: flex; min-height: 0; padding-block: .75rem; }
+  .byline > div:first-child { flex: auto; }
+  .local-types a { padding-inline: .65rem; font-size: .81rem; }
+  .local-directory .section-title { font-size: 1.17rem; }
+  .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-actions a { padding: .55rem .3rem; font-size: .84rem; text-align: center; }
+  .detail-actions a[data-action="book"], .detail-actions a[data-action="call"],
+  .detail-actions a:only-child { grid-column: 1 / -1; }
+  .chips { margin: .25rem 0 .45rem; }
+  .resultbar p { font-size: .8rem; }
+}
+
+.city-start { padding: clamp(1rem, 2vw, 1.6rem); border: 1px solid var(--line); border-radius: 18px; background: white; }
+.city-start p { margin: .35rem 0 .9rem; font-size: .91rem; color: var(--muted); }
+.city-start > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; }
+.city-start button { min-height: 44px; color: var(--green); font-size: .9rem; font-weight: 650; }
+.city-start > div button { padding: .4rem; background: #edf7f2; border-radius: 11px; border: 1px solid #d3e7dc; }
+.city-start > div button:hover { border-color: var(--green); }
+.city-start > button { margin-top: .5rem; text-decoration: underline; text-underline-offset: .2rem; }
+@media (max-width: 640px) {
+  .city-start > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

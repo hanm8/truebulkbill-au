@@ -113,7 +113,7 @@ export function CheckInDialog({ clinicId, clinicName, initialCheckIns, locale = 
   const gapCount = checkIns.filter((c) => c.outcome === "gap_fee_charged").length;
 
   return (
-    <section id="fees" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+    <section id="reports" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">{isZh ? "患者费用反馈" : "What patients paid"}</h2>

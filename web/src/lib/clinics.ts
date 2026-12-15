@@ -212,7 +212,7 @@ export function getClinicsForSuburb(
       c.state === stateCode &&
       c.suburbSlug === suburbSlug.toLowerCase() &&
       (!categoryKey || c.category === categoryKey)
-  ).map((c) => ({ ...c, distanceKm: 0 }));
+  ).sort((a, b) => Number(b.category === "gp") - Number(a.category === "gp"));
 
   if (!sub) {
     return { exact, nearby: [], suburb: undefined };
@@ -233,6 +233,33 @@ export function getClinicsForSuburb(
   return { exact, nearby: nearby.slice(0, 18), suburb: sub };
 }
 
+type Place = Pick<SuburbSummary, "suburb" | "state" | "postcode" | "lat" | "lng"> & {
+  approximate?: boolean;
+};
+
+const normalise = (value: string) => value.toLowerCase().replace(/[,\s]+/g, " ").trim();
+const places = new Map<string, Place[]>();
+function indexPlace(place: Place) {
+  const { suburb, state, postcode } = place;
+  for (const alias of [suburb, `${suburb} ${state}`, `${suburb} ${postcode}`, `${suburb} ${state} ${postcode}`]) {
+    const key = normalise(alias);
+    const matches = places.get(key) || [];
+    // The index also contains mail-only postcodes (over 100 for Sydney).
+    // Do not offer those as alternative suburbs when a local listing exists.
+    if (place.approximate && !alias.endsWith(postcode) &&
+        matches.some(m => m.state === state && !m.approximate)) continue;
+    if (!matches.some(m => m.state === state && m.postcode === postcode)) matches.push(place);
+    places.set(key, matches);
+  }
+}
+// Prefer a local centre. A postcode estimate also covers suburbs with no local listing.
+ALL_SUBURBS.forEach(indexPlace);
+for (const pc of Object.values(POSTCODES_INDEX)) {
+  for (const suburb of pc.suburbs) {
+    indexPlace({ suburb, state: pc.state, postcode: pc.postcode, lat: pc.lat, lng: pc.lng, approximate: true });
+  }
+}
+
 export function searchClinics(params: {
   q?: string;
   state?: string;
@@ -245,7 +272,13 @@ export function searchClinics(params: {
   lng?: number;
   radiusKm?: number;
   limit?: number;
-}): { results: ClinicWithDistance[]; total: number; resolvedLocation?: string } {
+}): {
+  results: ClinicWithDistance[];
+  total: number;
+  resolvedLocation?: string;
+  alternatives?: [string, string, string][];
+  approximate?: boolean;
+} {
   const q = (params.q || "").trim().toLowerCase();
   const stateCode = params.state && params.state !== "ALL" ? params.state.toUpperCase() : null;
   const cat = params.category && params.category !== "all" ? params.category : null;
@@ -259,24 +292,26 @@ export function searchClinics(params: {
   let targetLng = params.lng;
   let resolvedLocation: string | undefined;
 
-  // If q looks like a 4-digit AU postcode, resolve its lat/lng!
-  if (q && /^\d{4}$/.test(q) && POSTCODES_INDEX[q]) {
-    const pc = POSTCODES_INDEX[q];
-    targetLat = pc.lat;
-    targetLng = pc.lng;
-    resolvedLocation = `${pc.suburbs.slice(0, 2).join(", ")} ${pc.state} ${pc.postcode}`;
-  } else if (q && targetLat === undefined) {
-    // Check if q matches a known suburb name cleanly
-    const exactSub = ALL_SUBURBS.find(
-      (s) =>
-        s.suburb.toLowerCase() === q ||
-        `${s.suburb.toLowerCase()} ${s.state.toLowerCase()}` === q ||
-        `${s.suburb.toLowerCase()} ${s.postcode}` === q
-    );
-    if (exactSub) {
-      targetLat = exactSub.lat;
-      targetLng = exactSub.lng;
-      resolvedLocation = `${exactSub.suburb} ${exactSub.state} ${exactSub.postcode}`;
+  let approximate = false;
+  if (q && targetLat === undefined) {
+    const pc = /^\d{4}$/.test(q) ? POSTCODES_INDEX[q] : undefined;
+    if (pc) {
+      targetLat = pc.lat;
+      targetLng = pc.lng;
+      resolvedLocation = `${pc.suburbs.slice(0, 2).join(", ")} ${pc.state} ${pc.postcode}`;
+      approximate = true;
+    } else {
+      const matches = (places.get(normalise(q)) || []).filter(s => !stateCode || s.state === stateCode);
+      if (matches.length > 1) {
+        return { total: 0, results: [], alternatives: matches.map(s => [s.suburb, s.state, s.postcode]) };
+      }
+      if (matches.length === 1) {
+        const match = matches[0];
+        targetLat = match.lat;
+        targetLng = match.lng;
+        resolvedLocation = `${match.suburb} ${match.state} ${match.postcode}`;
+        approximate = !!match.approximate;
+      }
     }
   }
 
@@ -321,5 +356,6 @@ export function searchClinics(params: {
     total: filtered.length,
     results: filtered.slice(0, limit),
     resolvedLocation,
+    approximate,
   };
 }

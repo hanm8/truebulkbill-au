@@ -69,7 +69,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
   };
 
   return (
-    <div className="space-y-8" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
+    <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
@@ -91,24 +91,16 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
               className="hover:text-emerald-700 hover:underline"
             >
               {clinic.suburb} {clinic.postcode}
-            </Link>{" "}
-            /{" "}
+            </Link>
           </>
         )}
-        <span className="text-slate-800">{clinic.name}</span>
       </nav>
 
-      <header className="rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200 sm:p-8">
+      <header className="rounded-3xl bg-white p-4 shadow-xs ring-1 ring-slate-200 sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             {localizeClinicBadge(clinic, locale)}
-          </span>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-            {localizeCategoryLabel(clinic, locale)}
-          </span>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-            {isZh ? `联邦项目：${clinic.medicareProgram}` : `Program: ${clinic.medicareProgram}`}
           </span>
         </div>
 
@@ -119,7 +111,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
           <span>{clinic.address}</span>
         </p>
 
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="detail-actions mt-4 flex flex-wrap gap-2">
           {clinic.bookingUrl && (
             <a
               data-action="book" href={clinic.bookingUrl}
@@ -156,7 +148,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
               className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50"
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span>{isZh ? "访问诊所官网" : "Official Clinic Website"}</span>
+              <span>{isZh ? "访问诊所官网" : "Clinic website"}</span>
             </a>
           )}
           <a
@@ -166,15 +158,19 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
             className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
           >
             <Navigation className="h-4 w-4" aria-hidden="true" />
-            <span>{isZh ? "Google 地图导航" : "Open in Google Maps"}</span>
+            <span>{isZh ? "Google 地图导航" : "Directions"}</span>
           </a>
         </div>
 
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+        <div id="fees" className="mt-4 scroll-mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           <p className="font-semibold text-slate-900">
             {isZh ? "费用政策与信息来源" : "Billing and sources"}
           </p>
           <p className="mt-1">{localizeBillingNote(clinic, locale)}</p>
+          <p className="mt-2 font-medium text-emerald-900">
+            {isZh ? "预约时可问诊所：“我的这次就诊能全额报销吗？我需要自付多少钱？”"
+              : "Ask when booking, “Will you bulk bill my visit, and what would I pay out of pocket?”"}
+          </p>
           {(clinic.openWeekends || (clinic.languages && clinic.languages.length > 0)) && (
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
               {clinic.openWeekends && (
@@ -209,6 +205,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
               {clinic.sourceName}
             </a>{" "}
             · {isZh ? `最近同步 ${clinic.verifiedAt}` : `Last synced ${clinic.verifiedAt}`}
+            {" · "}{localizeCategoryLabel(clinic, locale)} · {clinic.medicareProgram}
             {clinic.lspn ? ` · Medicare LSPN: ${clinic.lspn}` : ""}
           </p>
         </div>
