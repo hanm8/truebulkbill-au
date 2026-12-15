@@ -1,0 +1,19 @@
+{
+  "name": "au-bulk-billing-mcp",
+  "version": "1.0.0",
+  "description": "Free open-data MCP server & CLI for 4,088 official Australian Bulk Billing GPs, Medicare Urgent Care Clinics, and Medicare MRI/PET units.",
+  "type": "module",
+  "bin": {
+    "au-bulk-billing-mcp": "./index.mjs"
+  },
+  "keywords": [
+    "australia",
+    "medicare",
+    "bulk-billing",
+    "gp",
+    "mcp",
+    "open-data",
+    "healthcare"
+  ],
+  "license": "MIT"
+}

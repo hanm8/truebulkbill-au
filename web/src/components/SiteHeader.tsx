@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { ChevronDown, HeartPulse } from "lucide-react";
+import { LanguageToggle } from "./LanguageToggle";
+import { STATE_META } from "@/lib/states";
+import { localizeStateName, withLocale } from "@/lib/i18n";
+
+export function SiteHeader() {
+  const path = usePathname() || "/";
+  const zh = path === "/zh" || path.startsWith("/zh/");
+  const locale = zh ? "zh" : "en";
+  const route = zh ? path.slice(3) || "/" : path;
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    document.documentElement.lang = zh ? "zh-Hans-AU" : "en-AU";
+    const close = (event: Event) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [zh]);
+
+  return (
+    <header className="mast" lang={zh ? "zh-Hans-AU" : "en-AU"}>
+      <a href="#main" className="skip">
+        {zh ? "跳到主要内容" : "Skip to content"}
+      </a>
+      <div className="shell">
+        <Link href={withLocale(locale, "/")} className="brand">
+          <HeartPulse aria-hidden />
+          TrueBulkBill<span>AU</span>
+        </Link>
+        <nav aria-label={zh ? "主导航" : "Main"}>
+          <Link href={withLocale(locale, "/")} aria-current={route === "/" ? "page" : undefined}>
+            {zh ? "查找诊所" : "Find care"}
+          </Link>
+          <details
+            key={path}
+            ref={menu}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+            }}
+          >
+            <summary className={STATE_META[route.split("/")[1]] ? "current" : ""}>
+              {zh ? "按州浏览" : "Browse states"} <ChevronDown size={15} aria-hidden />
+            </summary>
+            <div>
+              {Object.values(STATE_META).map((s) => (
+                <Link
+                  key={s.slug}
+                  href={withLocale(locale, "/" + s.slug)}
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false;
+                  }}
+                >
+                  {localizeStateName(s.code, s.name, locale)}
+                </Link>
+              ))}
+            </div>
+          </details>
+          <Link
+            href={withLocale(locale, "/tools/gap-fee-calculator")}
+            aria-current={route.startsWith("/tools/") ? "page" : undefined}
+          >
+            {zh ? "费用计算器" : "Gap calculator"}
+          </Link>
+          <Link
+            href={withLocale(locale, "/open-data")}
+            aria-current={route === "/open-data" ? "page" : undefined}
+          >
+            {zh ? "开放数据" : "Open data"}
+          </Link>
+        </nav>
+        <LanguageToggle />
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { ShieldCheck } from "lucide-react";
+import { DATASET_STATS } from "@/lib/clinics";
+import { withLocale, type Locale } from "@/lib/i18n";
+
+export function PrivacyView({ locale }: { locale: Locale }) {
+  const isZh = locale === "zh";
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
+      <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
+        <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">
+          {isZh ? "首页" : "Home"}
+        </Link>{" "}
+        / <span className="text-slate-800">{isZh ? "隐私政策" : "Privacy Policy"}</span>
+      </nav>
+
+      <header className="rounded-3xl bg-white p-6 shadow-xs ring-1 ring-slate-200 sm:p-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          {isZh ? `隐私最小化原则 · 更新于 ${DATASET_STATS.dataDate}` : `Privacy-first · Updated ${DATASET_STATS.dataDate}`}
+        </span>
+        <h1 className="hero-title mt-3 font-extrabold text-slate-900">
+          {isZh ? "隐私政策（Privacy Policy）" : "Privacy Policy"}
+        </h1>
+        <p className="mt-2 text-sm text-slate-600 sm:text-base">
+          {isZh
+            ? "TrueBulkBill AU 无需注册账号、不收集 Medicare 卡号或病历信息，也不向第三方中介出售个人联系信息。"
+            : "TrueBulkBill AU requires no user account, never asks for your Medicare number or medical history, and never sells lead forms or personal data."}
+        </p>
+      </header>
+
+      <article className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-700 shadow-xs sm:p-8">
+        <section className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            {isZh ? "1. 我们不收集哪些敏感信息" : "1. Sensitive information we do NOT collect"}
+          </h2>
+          <p>
+            {isZh
+              ? "我们不要求您注册、登录或填写姓名、手机号、电子邮箱、Medicare 卡号、私人医保号或任何个人健康症状/病历信息。请勿在匿名费用反馈备注栏中填写任何可识别个人身份的信息（如姓名、电话或详细病情）。"
+              : "We do not require accounts, email addresses, phone numbers, names, Medicare card numbers, private health fund details, or medical records. Please do not enter any personal health details or identifying information in optional community check-in notes."}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            {isZh ? "2. 您主动使用功能时处理的数据" : "2. Information processed when you use site features"}
+          </h2>
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              <strong>{isZh ? "“定位附近 (Near me)” GPS 定位：" : '"Near me" GPS location:'}</strong>{" "}
+              {isZh
+                ? "仅在您主动点击定位按钮并授权浏览器权限后获取临时经纬度，用于实时向本站 API 查询附近 20 公里内的诊所距离排序。我们不会将您的精确位置关联到个人身份或长期存档。"
+                : "Requested only when you explicitly click the location button and grant browser permission. Coordinates are sent to our search API solely to calculate distances to nearby clinics and are not stored as a user profile."}
+            </li>
+            <li>
+              <strong>{isZh ? "匿名费用核验打卡（Check-ins）：" : "Anonymous gap-fee check-ins:"}</strong>{" "}
+              {isZh
+                ? "仅保存您主动提交的诊所 ID、是否全额报销/自付金额、就诊类型（普通成人/优惠卡/儿童）、是否支持中文、可选简短备注及提交时间，并公开展示在对应诊所页以帮助其他居民。"
+                : "When you submit a gap-fee report, we store only the clinic ID, billing outcome/gap amount, patient category, language flag, optional note, and timestamp. These reports are displayed publicly on that clinic's page."}
+            </li>
+            <li>
+              <strong>{isZh ? "基础服务器运行日志：" : "Standard hosting & security logs:"}</strong>{" "}
+              {isZh
+                ? "托管基础设施可能会短期记录标准 HTTP 请求元数据（如 IP、浏览器 User-Agent、访问路径与报错日志），仅用于防止恶意爬虫攻击、保障站点安全与排查故障。"
+                : "Our web host may retain standard short-term HTTP request logs (such as IP address, user agent, requested URL, and error traces) strictly for abuse prevention, reliability, and security."}
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            {isZh ? "3. 第三方地图与外部链接服务" : "3. Third-party maps & external services"}
+          </h2>
+          <p>
+            {isZh
+              ? "当您浏览或点击加载交互地图时，浏览器会直接向 OpenStreetMap 瓦片服务器或 Google Maps（如已启用）发起地图加载请求，这些第三方服务商将按其各自的隐私政策处理您的浏览器请求与 IP 地址。点击诊所官网或 HotDoc / HealthEngine 预约按钮同样受对应第三方网站隐私政策约束。"
+              : "When you view or click to load an interactive map, your browser connects directly to OpenStreetMap tile servers or Google Maps (when enabled), which are governed by their respective privacy policies. External clinic websites and booking platforms (HotDoc, HealthEngine, AutoMed) operate under their own privacy policies."}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            {isZh ? "4. 数据准确性免责与变更" : "4. Accuracy notice & policy updates"}
+          </h2>
+          <p>
+            {isZh ? (
+              <>
+                请注意：本站公开诊所目录与用户匿名反馈可能包含误差或过期信息，详细免责条款请参阅{" "}
+                <Link href={withLocale(locale, "/terms")} className="font-semibold text-emerald-700 underline">
+                  使用条款与免责声明
+                </Link>
+                。我们可能随功能更新或澳大利亚隐私原则（Australian Privacy Principles）要求修订本隐私政策，最新版本将直接公示于本页。
+              </>
+            ) : (
+              <>
+                Directory listings and community reports may contain errors or become outdated; please also read our{" "}
+                <Link href={withLocale(locale, "/terms")} className="font-semibold text-emerald-700 underline">
+                  Terms &amp; Conditions and Accuracy Disclaimer
+                </Link>
+                . We may update this Privacy Policy as features evolve or to align with the Australian Privacy
+                Principles (APPs), with the latest effective date shown above.
+              </>
+            )}
+          </p>
+        </section>
+      </article>
+    </div>
+  );
+}
