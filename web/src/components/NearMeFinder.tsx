@@ -22,7 +22,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { ClinicCard } from "./ClinicCard";
-import { ClinicMap } from "./ClinicMap";
+import { ClinicMap, type MapClinic } from "./ClinicMap";
 import type { ClinicWithDistance } from "@/lib/clinics";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { STATE_META } from "@/lib/states";
@@ -69,6 +69,8 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
   const [expand, setExpand] = useState(false);
   const [limit, setLimit] = useState(initialClinics.length);
   const [result, setResult] = useState<Result>({ results: initialClinics, total: initialTotal });
+  const [mapPins, setMapPins] = useState<MapClinic[] | null>(null);
+  const [mapLoading, setMapLoading] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [locationError, setLocationError] = useState("");
@@ -181,6 +183,35 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
       abort.abort();
     };
   }, [query, filters, coords, limit, zh, submit, initialClinics.length]);
+
+  // When Map view is active, fetch ALL matching clinic coordinates (mode=map) so cluster numbers match total 1:1
+  useEffect(() => {
+    if (!map) return;
+    const abort = new AbortController();
+    setMapLoading(true);
+    const params = new URLSearchParams({ mode: "map" });
+    if (query.trim()) params.set("q", query.trim());
+    if (filters.category !== "all") params.set("category", filters.category);
+    if (filters.state) params.set("state", filters.state);
+    for (const [key] of features) if (filters[key]) params.set(key, "true");
+    if (coords) {
+      params.set("lat", String(coords.lat));
+      params.set("lng", String(coords.lng));
+      params.set("radiusKm", "20");
+    }
+    fetch("/api/clinics?" + params, { signal: abort.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((next: { results: MapClinic[] }) => {
+        if (!abort.signal.aborted) setMapPins(next.results || []);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setMapPins(null);
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setMapLoading(false);
+      });
+    return () => abort.abort();
+  }, [map, query, filters, coords, submit]);
 
   const reset = () => {
     edit("");
@@ -497,7 +528,13 @@ export function NearMeFinder({ initialClinics, initialTotal, locale, suburbs, st
                 <button onClick={reset}>{t("Reset filters", "清除筛选")}</button>
               </div>
             ) : map ? (
-              <ClinicMap clinics={result.results} locale={locale} heightClass="h-[480px]" autoLoad />
+              <ClinicMap
+                clinics={mapPins ?? result.results}
+                locale={locale}
+                heightClass="h-[480px]"
+                autoLoad
+                loading={mapLoading}
+              />
             ) : (
               result.results.map((c) => <ClinicCard key={c.id} clinic={c} locale={locale} />)
             )}

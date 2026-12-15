@@ -15,11 +15,13 @@ export async function GET(request: NextRequest) {
   const lngStr = searchParams.get("lng");
   const radiusStr = searchParams.get("radiusKm");
   const limitStr = searchParams.get("limit");
+  const mode = searchParams.get("mode");
+  const isMapMode = mode === "map";
 
   const lat = latStr ? Number(latStr) : undefined;
   const lng = lngStr ? Number(lngStr) : undefined;
   const radiusKm = radiusStr ? Math.min(Math.max(Number(radiusStr), 1), 150) : undefined;
-  const limit = limitStr ? Math.min(Math.max(Number(limitStr), 1), 120) : 40;
+  const limit = isMapMode ? 5000 : limitStr ? Math.min(Math.max(Number(limitStr), 1), 120) : 40;
 
   const data = searchClinics({
     q,
@@ -35,10 +37,34 @@ export async function GET(request: NextRequest) {
     limit: Number.isFinite(limit) ? limit : 40,
   });
 
+  const payload = isMapMode
+    ? {
+        total: data.total,
+        resolvedLocation: data.resolvedLocation,
+        results: data.results.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+          category: c.category,
+          categoryLabel: c.categoryLabel,
+          categorySlug: c.categorySlug,
+          billingStatus: c.billingStatus,
+          billingBadge: c.billingBadge,
+          address: c.address,
+          suburb: c.suburb,
+          state: c.state,
+          postcode: c.postcode,
+          phone: c.phone,
+          lat: c.lat,
+          lng: c.lng,
+        })),
+      }
+    : data;
+
   return NextResponse.json(
     {
-      ...data,
-      attribution: "Official data compiled from Australian Government Department of Health & Healthdirect public datasets.",
+      ...payload,
+      attribution: "Public data compiled from Australian Department of Health & Healthdirect open datasets.",
     },
     {
       headers: {

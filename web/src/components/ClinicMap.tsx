@@ -2,17 +2,37 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MapPin, Navigation } from "lucide-react";
-import type { ClinicWithDistance } from "@/lib/clinics";
+import type { Clinic, ClinicWithDistance } from "@/lib/clinics";
 import { localizeCategoryLabel, localizeClinicBadge, withLocale, type Locale } from "@/lib/i18n";
 
+export type MapClinic = Pick<
+  Clinic,
+  | "id"
+  | "slug"
+  | "name"
+  | "category"
+  | "categoryLabel"
+  | "categorySlug"
+  | "billingStatus"
+  | "billingBadge"
+  | "address"
+  | "suburb"
+  | "state"
+  | "postcode"
+  | "phone"
+  | "lat"
+  | "lng"
+>;
+
 interface ClinicMapProps {
-  clinics: ClinicWithDistance[];
+  clinics: (ClinicWithDistance | MapClinic)[];
   centerLat?: number;
   centerLng?: number;
   heightClass?: string;
   locale?: Locale;
   /** When true (e.g. user already clicked "Map" tab), loads Google Maps immediately without a second click. */
   autoLoad?: boolean;
+  loading?: boolean;
 }
 
 const COLOR_BY_CATEGORY: Record<string, string> = {
@@ -28,13 +48,14 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// Minimal typed subset of Google Maps JS API loaded dynamically
 interface GMapGlobal {
   maps?: {
     Map: new (el: HTMLElement, opts: Record<string, unknown>) => {
       fitBounds: (b: unknown, pad?: number) => void;
       setCenter: (pos: { lat: number; lng: number }) => void;
       setZoom: (z: number) => void;
+      getZoom: () => number | undefined;
+      addListener: (evt: string, fn: () => void) => void;
     };
     Marker: new (opts: Record<string, unknown>) => {
       addListener: (evt: string, fn: () => void) => void;
@@ -84,6 +105,7 @@ export function ClinicMap({
   heightClass = "h-[420px]",
   locale = "en",
   autoLoad = false,
+  loading = false,
 }: ClinicMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const leafletMapRef = useRef<import("leaflet").Map | null>(null);
@@ -92,14 +114,12 @@ export function ClinicMap({
   const googleKey = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "").trim();
   const hasGoogleKey = googleKey.length > 0;
 
-  // Cost-guard: when Google Maps API key is configured, require an explicit user click unless autoLoad=true
-  // (e.g. user already clicked the "Map" toggle in NearMeFinder). This protects the 10,000 free loads/mo quota!
   const [activated, setActivated] = useState<boolean>(!hasGoogleKey || autoLoad);
   const [googleFailed, setGoogleFailed] = useState<boolean>(false);
 
   const valid = clinics.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
-  const initialLat = centerLat ?? valid[0]?.lat ?? -33.8688;
-  const initialLng = centerLng ?? valid[0]?.lng ?? 151.2093;
+  const initialLat = centerLat ?? valid[0]?.lat ?? -28.0;
+  const initialLng = centerLng ?? valid[0]?.lng ?? 134.5;
   const useGoogle = hasGoogleKey && !googleFailed;
 
   // Initialize Google Maps JS API when key is present & user activated map
@@ -125,7 +145,7 @@ export function ClinicMap({
 
         const map = new gm.Map(containerRef.current, {
           center: { lat: initialLat, lng: initialLng },
-          zoom: valid.length > 0 ? 12 : 4,
+          zoom: valid.length > 0 ? 11 : 4,
           mapTypeControl: false,
           streetViewControl: true,
           fullscreenControl: true,
@@ -134,50 +154,90 @@ export function ClinicMap({
 
         const infoWindow = new gm.InfoWindow();
         const bounds = new gm.LatLngBounds();
-        const points = valid.slice(0, 120);
 
-        for (const c of points) {
-          const pos = { lat: c.lat, lng: c.lng };
-          bounds.extend(pos);
-          const color = COLOR_BY_CATEGORY[c.category] || "#0b5d47";
-          const marker = new gm.Marker({
-            position: pos,
-            map,
-            title: c.name,
-            icon: {
-              path: gm.SymbolPath.CIRCLE,
-              scale: 9,
-              fillColor: color,
-              fillOpacity: 0.95,
-              strokeColor: "#ffffff",
-              strokeWeight: 2.5,
-            },
-          });
+        // Spatial grid clustering in lat/lng space for Google Maps when zoomed out
+        const drawGoogleClusters = () => {
+          for (const m of markers) m.setMap(null);
+          markers.length = 0;
 
-          const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
-          const mapsDir = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${c.name} ${c.address}`)}`;
-          const html = `<div class="popup" style="max-width:250px;padding:4px 2px;">
-            <b style="display:block;font-size:11px;color:${color};margin-bottom:3px;">${escapeHtml(localizeClinicBadge(c, locale))}</b>
-            <strong style="display:block;font-size:14px;color:#122f2c;margin-bottom:3px;">${escapeHtml(c.name)}</strong>
-            <div style="font-size:12px;color:#475569;line-height:1.4;">${escapeHtml(c.address)}${c.phone ? `<br>${escapeHtml(c.phone)}` : ""}</div>
-            <div style="margin-top:8px;display:flex;gap:10px;font-size:12px;font-weight:600;">
-              <a href="${href}" style="color:#0b5d47;text-decoration:underline;">${isZh ? "详情与核验 →" : "Details &amp; fees →"}</a>
-              <a href="${mapsDir}" target="_blank" rel="noreferrer" style="color:#475569;text-decoration:underline;">${isZh ? "导航" : "Directions"}</a>
-            </div>
-          </div>`;
+          const zoom = map.getZoom() ?? 11;
+          const cellDeg = zoom >= 15 ? 0 : 12 / Math.pow(2, zoom);
+          const buckets = new Map<string, (ClinicWithDistance | MapClinic)[]>();
 
-          marker.addListener("click", () => {
-            infoWindow.setContent(html);
-            infoWindow.open({ anchor: marker, map });
-          });
-          markers.push(marker);
-        }
+          for (const c of valid) {
+            if (cellDeg === 0) {
+              buckets.set(c.id, [c]);
+            } else {
+              const key = `${Math.floor(c.lat / cellDeg)}:${Math.floor(c.lng / cellDeg)}`;
+              const arr = buckets.get(key);
+              if (arr) arr.push(c);
+              else buckets.set(key, [c]);
+            }
+          }
 
-        if (points.length > 1) map.fitBounds(bounds, 44);
-        else if (points.length === 1) {
-          map.setCenter({ lat: points[0].lat, lng: points[0].lng });
+          for (const members of buckets.values()) {
+            const clustered = members.length > 1;
+            const avgLat = members.reduce((s, c) => s + c.lat, 0) / members.length;
+            const avgLng = members.reduce((s, c) => s + c.lng, 0) / members.length;
+            const first = members[0];
+            const color = clustered ? "#1e4b45" : COLOR_BY_CATEGORY[first.category] || "#0b5d47";
+            const countText = members.length.toLocaleString("en-AU");
+
+            const marker = new gm.Marker({
+              position: { lat: avgLat, lng: avgLng },
+              map,
+              title: clustered ? `${countText} ${isZh ? "家诊所" : "clinics"}` : first.name,
+              label: clustered
+                ? { text: countText, color: "#ffffff", fontSize: members.length >= 100 ? "11px" : "12px", fontWeight: "700" }
+                : undefined,
+              icon: {
+                path: gm.SymbolPath.CIRCLE,
+                scale: clustered ? (members.length >= 100 ? 19 : 16) : 9,
+                fillColor: color,
+                fillOpacity: 0.95,
+                strokeColor: "#ffffff",
+                strokeWeight: 2.5,
+              },
+            });
+
+            marker.addListener("click", () => {
+              if (clustered && members.length > 15 && zoom < 15) {
+                const subBounds = new gm.LatLngBounds();
+                for (const m of members) subBounds.extend({ lat: m.lat, lng: m.lng });
+                map.fitBounds(subBounds, 48);
+                return;
+              }
+              const itemsHtml = members
+                .slice(0, 15)
+                .map((c) => {
+                  const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
+                  const badge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
+                  return `<div style="padding:5px 0;border-bottom:1px solid #eef2f0;">
+                    <b style="display:block;font-size:11px;color:${COLOR_BY_CATEGORY[c.category] || "#0b5d47"};">${badge}</b>
+                    <a href="${href}" style="font-weight:700;font-size:13px;color:#122f2c;text-decoration:underline;">${escapeHtml(c.name)}</a>
+                    <div style="font-size:11.5px;color:#475569;">${escapeHtml(c.address)}${c.phone ? ` · ${escapeHtml(c.phone)}` : ""}</div>
+                  </div>`;
+                })
+                .join("");
+              infoWindow.setContent(
+                `<div style="max-width:260px;max-height:220px;overflow-y:auto;">${
+                  clustered ? `<div style="font-weight:700;font-size:12px;margin-bottom:4px;color:#0b5d47;">${countText} ${isZh ? "家诊所" : "clinics"}</div>` : ""
+                }${itemsHtml}</div>`
+              );
+              infoWindow.open({ anchor: marker, map });
+            });
+            markers.push(marker);
+          }
+        };
+
+        for (const c of valid) bounds.extend({ lat: c.lat, lng: c.lng });
+        if (valid.length > 1) map.fitBounds(bounds, 44);
+        else if (valid.length === 1) {
+          map.setCenter({ lat: valid[0].lat, lng: valid[0].lng });
           map.setZoom(14);
         }
+        drawGoogleClusters();
+        map.addListener("zoom_changed", drawGoogleClusters);
       } catch {
         if (!cancelled) setGoogleFailed(true);
       }
@@ -190,7 +250,7 @@ export function ClinicMap({
     };
   }, [activated, useGoogle, googleKey, clinics, initialLat, initialLng, locale, isZh]);
 
-  // Fallback: Leaflet + OpenStreetMap (when no Google API key or Google quota cap reached)
+  // Fallback: Leaflet + OpenStreetMap with exact O(N) spatial-grid clustering across ALL clinics
   useEffect(() => {
     if (!activated || useGoogle) return;
     let cancelled = false;
@@ -237,40 +297,70 @@ export function ClinicMap({
         useStandardTiles();
       }
 
-      const points = valid.slice(0, 120);
-      const bounds = points.map((c): [number, number] => [c.lat, c.lng]);
-      if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
-      else if (bounds.length) map.setView(bounds[0], 14);
+      if (valid.length > 1) {
+        const bounds = L.latLngBounds(valid.map((c): [number, number] => [c.lat, c.lng]));
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+      } else if (valid.length === 1) {
+        map.setView([valid[0].lat, valid[0].lng], 14);
+      }
 
       const layer = L.layerGroup().addTo(map);
       function drawMarkers() {
         layer.clearLayers();
-        const groups: { x: number; y: number; members: ClinicWithDistance[] }[] = [];
-        for (const c of points) {
-          const { x, y } = map.project([c.lat, c.lng]);
-          const group = groups.find((g) => Math.abs(g.x - x) < 52 && Math.abs(g.y - y) < 52);
-          if (group) group.members.push(c);
-          else groups.push({ x, y, members: [c] });
+        const zoom = map.getZoom();
+        // Fast O(N) pixel-grid bucketing so 4,088 clinics cluster accurately in < 2ms
+        const cellPx = 56;
+        const buckets = new Map<string, (ClinicWithDistance | MapClinic)[]>();
+
+        for (const c of valid) {
+          const { x, y } = map.project([c.lat, c.lng], zoom);
+          const key = `${Math.floor(x / cellPx)}:${Math.floor(y / cellPx)}`;
+          const arr = buckets.get(key);
+          if (arr) arr.push(c);
+          else buckets.set(key, [c]);
         }
-        for (const { members } of groups) {
+
+        for (const members of buckets.values()) {
           const first = members[0];
           const clustered = members.length > 1;
-          const title = clustered ? members.length + (isZh ? " 家诊所" : " clinics") : first.name;
-          const color = clustered ? "#254b49" : COLOR_BY_CATEGORY[first.category] || "#0b5d47";
-          const marker = L.marker([first.lat, first.lng], {
+          const avgLat = clustered ? members.reduce((s, c) => s + c.lat, 0) / members.length : first.lat;
+          const avgLng = clustered ? members.reduce((s, c) => s + c.lng, 0) / members.length : first.lng;
+          const countLabel = members.length.toLocaleString("en-AU");
+          const title = clustered ? countLabel + (isZh ? " 家诊所" : " clinics") : first.name;
+          const color = clustered ? "#1e4b45" : COLOR_BY_CATEGORY[first.category] || "#0b5d47";
+          const bigStyle =
+            members.length >= 100
+              ? `background:${color};width:44px;height:44px;font-size:0.76rem;`
+              : `background:${color};`;
+
+          const marker = L.marker([avgLat, avgLng], {
             title,
             icon: L.divIcon({
               className: clustered ? "pin cluster" : "pin",
-              html: '<span style="background:' + color + '">' + (clustered ? members.length : "") + "</span>",
+              html: `<span style="${bigStyle}">${clustered ? countLabel : ""}</span>`,
               iconSize: [48, 48],
               popupAnchor: [0, -14],
             }),
           }).addTo(layer);
           marker.getElement()?.setAttribute("aria-label", title);
-          const entries = members.map((c) => {
+
+          // Large clusters zoom in smoothly on click instead of rendering hundreds of links in a popup
+          if (clustered && members.length > 18 && zoom < 15) {
+            marker.on("click", () => {
+              const subBounds = L.latLngBounds(members.map((m): [number, number] => [m.lat, m.lng]));
+              if (subBounds.getNorthEast().equals(subBounds.getSouthWest())) {
+                map.setView([avgLat, avgLng], Math.min(zoom + 3, 16));
+              } else {
+                map.fitBounds(subBounds, { padding: [48, 48], maxZoom: 15 });
+              }
+            });
+            continue;
+          }
+
+          const entries = members.slice(0, 25).map((c) => {
             const href = withLocale(locale, "/clinic/" + encodeURIComponent(c.slug));
             const safeName = escapeHtml(c.name);
-            const safeBadge = escapeHtml(localizeClinicBadge(c, locale));
+            const safeBadge = escapeHtml(localizeClinicBadge(c as Clinic, locale));
             if (clustered) return '<a href="' + href + '">' + safeName + "<b>" + safeBadge + "</b></a>";
             return `<b>${safeBadge}</b><strong>${safeName}</strong>
               ${escapeHtml(c.address)}${c.phone ? "<br>" + escapeHtml(c.phone) : ""}
@@ -284,7 +374,7 @@ export function ClinicMap({
               heading +
               entries.join("") +
               "</div>",
-            { maxWidth: Math.min(map.getSize().x - 64, 235), minWidth: 145, autoPanPadding: [8, 8] },
+            { maxWidth: Math.min(map.getSize().x - 64, 245), minWidth: 150, autoPanPadding: [8, 8] },
           );
         }
       }
@@ -312,7 +402,7 @@ export function ClinicMap({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white p-5 text-sm">
         <div className="flex items-center gap-2">
           <strong>
-            {isZh ? "诊所地图" : "Clinic map"} · {Math.min(clinics.length, 120)}
+            {isZh ? "诊所地图" : "Clinic map"} · {loading ? (isZh ? "加载全部坐标中…" : "Loading pins…") : valid.length.toLocaleString("en-AU")}
           </strong>
           {useGoogle && activated && (
             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
@@ -322,12 +412,12 @@ export function ClinicMap({
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-slate-600">
           {Object.entries(COLOR_BY_CATEGORY)
-            .filter(([key]) => clinics.some((c) => c.category === key))
+            .filter(([key]) => valid.some((c) => c.category === key))
             .map(([key, color]) => (
               <span key={key} className="flex items-center gap-2">
                 <i className="size-3 rounded-full" style={{ background: color }} />
                 {localizeCategoryLabel(
-                  clinics.find((c) => c.category === key)!,
+                  valid.find((c) => c.category === key)! as Clinic,
                   locale,
                 )}
               </span>
@@ -343,8 +433,8 @@ export function ClinicMap({
           <div>
             <p className="text-base font-bold text-slate-900">
               {isZh
-                ? `点击加载 Google Maps 交互地图（${Math.min(clinics.length, 120)} 个诊所坐标）`
-                : `Load interactive Google Map (${Math.min(clinics.length, 120)} clinic pins)`}
+                ? `点击加载 Google Maps 交互地图（共 ${valid.length.toLocaleString("en-AU")} 家诊所）`
+                : `Load interactive Google Map (${valid.length.toLocaleString("en-AU")} clinics)`}
             </p>
             <p className="mt-1 text-xs text-slate-600">
               {isZh

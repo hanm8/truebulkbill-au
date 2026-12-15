@@ -253,7 +253,7 @@ export function searchClinics(params: {
   const chineseOnly = Boolean(params.chineseOnly);
   const weekendOnly = Boolean(params.weekendOnly);
   const onlineBookingOnly = Boolean(params.onlineBookingOnly);
-  const limit = Math.min(params.limit || 40, 120);
+  const limit = Math.min(params.limit || 40, 5000);
 
   let targetLat = params.lat;
   let targetLng = params.lng;

@@ -272,7 +272,8 @@ export function StateGroups({
             >
               <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                 <span className="text-base font-bold text-slate-900">
-                  {stateName} <span className="text-slate-400">({g.code})</span>
+                  {stateName}
+                  {!stateName.includes("(" + g.code + ")") && <span className="text-slate-400"> ({g.code})</span>}
                 </span>
                 <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
                   {isZh ? fmt(g.clinics.length) + " " + unitZh : fmt(g.clinics.length) + " " + unitEn}

@@ -240,19 +240,35 @@ export function CityView({ citySlug, locale }: { citySlug: string; locale: Local
 
       <section aria-labelledby="city-map-heading">
         <h2 id="city-map-heading" className="section-title font-bold text-slate-900">
-          {isZh ? "地图：离" + N + " CBD 最近的诊所" : "Map: clinics closest to the " + N + " CBD"}
+          {isZh ? "地图：" + N + " 25 公里内全部诊所" : "Map: all clinics within 25 km of " + N}
         </h2>
         <p className="mt-1 text-sm text-slate-600">
           {isZh
-            ? "地图显示下方列表中的 " + nearest.length + " 家诊所。"
-            : "The map shows the " + nearest.length + " clinics listed below."}
+            ? "地图展示" + N + " CBD 周边 " + R + " 公里内全部 " + fmt(counts.total) + " 家诊所，点击数字簇可放大查看。"
+            : "The map shows all " + fmt(counts.total) + " clinics within " + R + " km of the " + N + " CBD. Click any numbered cluster to zoom in."}
         </p>
         <div className="mt-4">
           <ClinicMap
-            clinics={nearest}
+            clinics={data.clinics.map((c) => ({
+              id: c.id,
+              slug: c.slug,
+              name: c.name,
+              category: c.category,
+              categoryLabel: c.categoryLabel,
+              categorySlug: c.categorySlug,
+              billingStatus: c.billingStatus,
+              billingBadge: c.billingBadge,
+              address: c.address,
+              suburb: c.suburb,
+              state: c.state,
+              postcode: c.postcode,
+              phone: c.phone,
+              lat: c.lat,
+              lng: c.lng,
+            }))}
             centerLat={city.lat}
             centerLng={city.lng}
-            heightClass="h-[380px]"
+            heightClass="h-[400px]"
             locale={locale}
           />
         </div>
