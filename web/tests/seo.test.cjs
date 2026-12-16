@@ -164,6 +164,7 @@ const { siteEntities, breadcrumbLd, clinicLd, clinicListLd } = load(path.join(sr
 test("one root publisher and website with a public brand logo", () => {
   const [org, site] = siteEntities();
   assert.equal(org["@type"], "Organization");
+  assert.deepEqual(org.address, { "@type": "PostalAddress", addressCountry: "AU" });
   assert.equal(site["@type"], "WebSite");
   assert.equal(site.url, SITE_URL + "/");
   assert.equal(site.publisher["@id"], org["@id"]);

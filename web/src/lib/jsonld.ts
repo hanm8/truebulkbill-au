@@ -37,6 +37,7 @@ export function siteEntities() {
       ...publisher,
       name: "TrueBulkBill AU",
       url,
+      address: { "@type": "PostalAddress", addressCountry: "AU" },
       logo: SITE_URL + "/images/truebulkbill-logo.png",
     },
     {
