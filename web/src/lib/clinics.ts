@@ -2,6 +2,7 @@ import feeSnapshot from "@/data/gp-fees.json";
 import confirmations from "@/data/practice-confirmations.json";
 import {
   applyGPFees,
+  directoryStats,
   currentGP,
   billingGroup,
   sourceMatches,
@@ -234,15 +235,72 @@ const directory = applyGPFees(
   feeSnapshot as Parameters<typeof applyGPFees>[3],
   confirmations,
 );
-export const ALL_CLINICS: Clinic[] = directory.clinics;
-export const ALL_SUBURBS: SuburbSummary[] = directory.suburbs;
-export const DATASET_STATS: DatasetStats = directory.stats;
+// A source can have a provisional location ("TBC") and even coordinates
+// before an address is published. Never advertise that as a real suburb.
+export function hasLocality(place: Pick<SuburbSummary, "suburbSlug" | "postcode">) {
+  return /^\d{4}$/.test(place.postcode) && !!place.suburbSlug &&
+    !/^(tbc|tba|tbd|unknown|to-be-confirmed)$/i.test(place.suburbSlug);
+}
 
-const CLINIC_BY_SLUG = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.slug, c]));
-const CLINIC_BY_ID = new Map<string, Clinic>(ALL_CLINICS.map((c) => [c.id, c]));
+export function hasClinicAddress(clinic: Clinic) {
+  return hasLocality(clinic) && !!clinic.address.trim() &&
+    !/^(tbc|tba|tbd|unknown|to be confirmed)$/i.test(clinic.address.trim());
+}
+
+// Preserve the original IDs and URLs. Only collapse a numbered duplicate GP
+// when every field except ID and slug matches, including contact and evidence.
+// A shared name, location or brand alone is never sufficient.
+const CLINIC_BY_SLUG = new Map(directory.clinics.map((c) => [c.slug, c]));
+const CLINIC_BY_ID = new Map(directory.clinics.map((c) => [c.id, c]));
+const aliases = new Map<string, string>();
+function duplicateOf(clinic: Clinic) {
+  if (clinic.category !== "gp") return;
+  const base = clinic.slug.replace(/-\d+$/, "");
+  const original = base !== clinic.slug && CLINIC_BY_SLUG.get(base);
+  if (!original || original.name !== clinic.name) return;
+  const { id, slug } = original;
+  if (JSON.stringify(original) === JSON.stringify({ ...clinic, id, slug })) return base;
+}
+
+export function canonicalClinicSlug(slug: string) {
+  return aliases.get(slug) ?? slug;
+}
+
+export const ALL_CLINICS = directory.clinics.filter((c) => {
+  if (!hasClinicAddress(c)) return false;
+  const original = duplicateOf(c);
+  if (original) aliases.set(c.slug, original);
+  return !original;
+});
+
+const activeAreas = new Map<string, SuburbSummary>();
 const SUBURB_BY_KEY = new Map(
-  [...grouped.aliases, ...ALL_SUBURBS].map((s) => [suburbKey(s.state, s.suburbSlug), s]),
+  [...grouped.aliases, ...directory.suburbs].map((s) => [suburbKey(s.state, s.suburbSlug), s]),
 );
+const countKey = {
+  gp: "gpCount", "urgent-care": "uccCount", "mri-imaging": "mriCount", "pet-imaging": "petCount",
+  "womens-health": "womensHealthCount", "mental-health": "mentalHealthCount",
+} as const;
+for (const c of ALL_CLINICS) {
+  const key = suburbKey(c.state, c.suburbSlug);
+  const source = SUBURB_BY_KEY.get(key);
+  if (!source || !hasLocality(source)) continue;
+  const area = activeAreas.get(key) ?? {
+    ...source, totalClinics: 0, gpCount: 0, uccCount: 0, mriCount: 0, petCount: 0,
+    womensHealthCount: 0, mentalHealthCount: 0,
+  };
+  area.totalClinics++;
+  area[countKey[c.category]]++;
+  activeAreas.set(key, area);
+}
+export const ALL_SUBURBS = directory.suburbs.flatMap((s) => {
+  const key = suburbKey(s.state, s.suburbSlug);
+  const area = activeAreas.get(key);
+  if (!area) return [];
+  SUBURB_BY_KEY.set(key, area);
+  return [area];
+});
+export const DATASET_STATS = directoryStats(ALL_CLINICS, ALL_SUBURBS, directory.stats);
 
 export function getClinicBySlug(slug: string): Clinic | undefined {
   const clinic = CLINIC_BY_SLUG.get(slug);

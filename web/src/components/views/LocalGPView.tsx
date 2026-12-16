@@ -1,11 +1,13 @@
 import { connection } from "next/server";
+import { cache } from "react";
+import { omitFromIndex } from "@/lib/search-index";
 import Link from "next/link";
 import { FeeExample } from "@/components/FeeExample";
 import { NearMeFinder } from "@/components/NearMeFinder";
 import { Crumbs } from "@/components/seo/SeoParts";
 import { FeeLinks } from "./FeeQuestionView";
 import { formatClinicDistance } from "@/lib/clinic-distance";
-import { getSuburb, gpAreaResults, searchClinics, STATE_META } from "@/lib/clinics";
+import { hasLocality, getSuburb, gpAreaResults, searchClinics, STATE_META } from "@/lib/clinics";
 import { feeArea, localGPPath, localFeePages } from "@/lib/fee-questions";
 import { buildAlternates, buildZhAlternates, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
 
@@ -13,14 +15,18 @@ export function gpArea(state: string, slug: string, category: string) {
   if (category !== "bulk-billing-gp") return;
   const featured = feeArea(state, slug, category);
   const entry = getSuburb(state, slug);
-  const area = featured || (entry && { name: entry.suburb, suburb: entry.suburb, postcode: entry.postcode });
+  const area = featured || (entry && hasLocality(entry) && { name: entry.suburb, suburb: entry.suburb, postcode: entry.postcode });
   if (area && STATE_META[state]) return { ...area, state: STATE_META[state], featured: !!featured };
 }
 
 type Area = NonNullable<ReturnType<typeof gpArea>>;
+// Share one result between the head and body for this request only.
+const loadGPs = cache(gpAreaResults);
+const areaQuery = (area: Area) => [area.suburb, area.state.code, area.postcode].join(" ");
 export function areaMeta(area: Area, slug: string, locale: Locale) {
   const zh = locale === "zh";
   const location = [area.name, area.state.code, area.postcode].join(" ");
+  if (!loadGPs(areaQuery(area)).result.total) return { robots: omitFromIndex };
   const path = "/" + area.state.slug + "/" + slug + "/bulk-billing-gp";
   const title = zh ? location + " 附近 GP 与免自付条件" : "Bulk billing GPs near " + location;
   const description = zh
@@ -48,8 +54,8 @@ export async function LocalGPView({ area, slug, locale }: { area: Area; slug: st
   const t = (en: string, cn: string) => (zh ? cn : en);
   const { state, featured } = area;
   const directory = "/" + state.slug + "/" + slug;
-  const query = [area.suburb, state.code, area.postcode].join(" ");
-  const initial = gpAreaResults(query);
+  const query = areaQuery(area);
+  const initial = loadGPs(query);
   // Serve time-limited clinic confirmations at request time, like DirectoryClinicCard.
   if (featured || initial.result.results.some((c) => c.gpEvidence?.confirmation)) await connection();
   const close = searchClinics({ q: query, category: "gp", radiusKm: 2, limit: 1 });

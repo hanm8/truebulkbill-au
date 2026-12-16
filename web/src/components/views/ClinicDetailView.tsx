@@ -11,7 +11,7 @@ import {
   Languages,
   Clock,
 } from "lucide-react";
-import { ALL_CLINICS, STATE_META, getClinicBySlug, haversineKm } from "@/lib/clinics";
+import { ALL_CLINICS, hasClinicAddress, STATE_META, getClinicBySlug, haversineKm } from "@/lib/clinics";
 import {
   localizeBillingNote,
   localizeCategoryLabel,
@@ -33,6 +33,23 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
 
   const stateMeta = STATE_META[clinic.state.toLowerCase()];
   const stateDisplay = stateMeta ? localizeStateName(stateMeta.code, stateMeta.name, locale) : clinic.state;
+
+  if (!hasClinicAddress(clinic)) {
+    return (
+      <section className="local-directory space-y-4" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
+        <h1 className="hero-title">{clinic.name}</h1>
+        <p>{isZh ? "地址尚未确认，出发前请先核实地点。" : "The address is unconfirmed. Check the location before travelling."}</p>
+        <p><a className="font-semibold text-emerald-800 underline" href={clinic.sourceUrl}>
+          {isZh ? "查看信息来源" : "Check the source listing"}
+        </a></p>
+        {stateMeta && (
+          <Link className="font-semibold text-emerald-800 underline" href={withLocale(locale, "/" + stateMeta.slug)}>
+            {isZh ? "查看" + stateDisplay + "的诊所" : "Browse clinics in " + stateDisplay}
+          </Link>
+        )}
+      </section>
+    );
+  }
 
   const gp = clinic.category === "gp";
   const callFirst = gp && billingGroup(clinic.gpEvidence) === "review" && !!clinic.phone;
@@ -72,7 +89,7 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
 
   return (
     <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
         <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">

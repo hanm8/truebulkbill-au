@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { suburbHeading } from "@/lib/directory-metadata";
 import { notFound } from "next/navigation";
-import { CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb } from "@/lib/clinics";
+import { hasLocality, CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb, gpAreaResults } from "@/lib/clinics";
 import { CATEGORY_ZH, SITE_URL, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
 import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
@@ -20,7 +21,10 @@ export function SuburbView({
   if (!stateMeta) notFound();
 
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(stateSlug, suburbSlug);
-  if (!sub) notFound();
+  if (!sub || !hasLocality(sub)) notFound();
+
+  const showGP = sub.gpCount > 0 ||
+    gpAreaResults([sub.suburb, sub.state, sub.postcode].join(" ")).result.total > 0;
 
   const combined = [...exact, ...nearby];
   const stateDisplay = localizeStateName(stateMeta.code, stateMeta.name, locale);
@@ -39,13 +43,11 @@ export function SuburbView({
           { "@type": "ListItem", position: 3, name: `${sub.suburb} ${sub.postcode}`, item: subUrl },
         ],
       },
-      {
+      ...(exact.length ? [{
         "@type": "ItemList",
-        name: isZh
-          ? `${sub.suburb} ${sub.state} ${sub.postcode} GP 与诊所收费信息`
-          : `GPs and clinics in ${sub.suburb} ${sub.state} ${sub.postcode}`,
+        name: suburbHeading(sub, locale) + " " + sub.state + " " + sub.postcode,
         numberOfItems: exact.length,
-        itemListElement: exact.slice(0, 15).map((c, idx) => ({
+        itemListElement: exact.map((c, idx) => ({
           "@type": "ListItem",
           position: idx + 1,
           item: {
@@ -53,16 +55,16 @@ export function SuburbView({
             name: c.name,
             address: c.address,
             telephone: c.phone || undefined,
-            url: c.website || undefined,
+            url: SITE_URL + withLocale(locale, "/clinic/" + c.slug),
           },
         })),
-      },
+      }] : []),
     ],
   };
 
   return (
     <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
         <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">
@@ -84,12 +86,13 @@ export function SuburbView({
       <header className="local-heading">
         <p>{sub.state} {sub.postcode} · {isZh ? "更新于 " : "Updated "}{DATASET_STATS.dataDate}</p>
         <h1 className="hero-title">
-          {isZh ? `${sub.suburb} GP 与诊所收费信息` : `GPs & clinics in ${sub.suburb}`}
+          {suburbHeading(sub, locale)}
         </h1>
         <div className="local-types" aria-label={isZh ? "按服务类型查找" : "Filter by type of care"}>
           {Object.values(CATEGORY_META).map(cat => {
             const count = exact.filter(c => c.category === cat.key).length;
             if (cat.key === "gp") {
+              if (!showGP) return null;
               return (
                 <Link key={cat.slug} href={withLocale(locale, "/" + sub.stateSlug + "/" + sub.suburbSlug + "/" + cat.slug)}>
                   {isZh ? "查找最近的 GP →" : "Find nearest GPs →"}
