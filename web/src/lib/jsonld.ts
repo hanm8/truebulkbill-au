@@ -28,6 +28,54 @@ export function breadcrumbLd(locale: Locale, trail: Crumb[]) {
   };
 }
 
+export function siteEntities() {
+  const url = absUrl("en", "/");
+  const publisher = { "@id": url + "#organization" };
+  return [
+    {
+      "@type": "Organization",
+      ...publisher,
+      name: "TrueBulkBill AU",
+      url,
+      logo: SITE_URL + "/images/truebulkbill-logo.png",
+    },
+    {
+      "@type": "WebSite",
+      "@id": url + "#website",
+      name: "TrueBulkBill",
+      alternateName: "TrueBulkBill AU",
+      url,
+      publisher,
+    },
+  ];
+}
+
+export function clinicLd(c: Clinic) {
+  // Remove only a complete matching locality suffix from the source address.
+  const address = c.address.replace(/[,\s]+/g, " ").trim();
+  const suffix = ["", c.suburb, c.state, c.postcode].join(" ");
+  const street = address.toUpperCase().endsWith(suffix.toUpperCase())
+    ? address.slice(0, -suffix.length)
+    : c.address;
+  return {
+    "@type": "MedicalClinic",
+    "@id": absUrl("en", "/clinic/" + c.slug) + "#clinic",
+    name: c.name,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: street || undefined,
+      addressLocality: c.suburb,
+      addressRegion: c.state,
+      postalCode: c.postcode,
+      addressCountry: "AU",
+    },
+    telephone: c.phone || undefined,
+    geo: { "@type": "GeoCoordinates", latitude: c.lat, longitude: c.lng },
+    url: c.website || absUrl("en", "/clinic/" + c.slug),
+    // Weekend flags cannot establish opening or closing times.
+  };
+}
+
 /** FAQPage node. Pass the same array that is rendered visibly on the page. */
 export function faqLd(faqs: Faq[]) {
   return {
@@ -51,6 +99,7 @@ export function clinicListLd(locale: Locale, name: string, clinics: Clinic[]) {
       position: idx + 1,
       item: {
         "@type": "MedicalClinic",
+        "@id": absUrl("en", "/clinic/" + c.slug) + "#clinic",
         name: c.name,
         address: c.address,
         telephone: c.phone || undefined,

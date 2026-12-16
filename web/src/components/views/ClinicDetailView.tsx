@@ -1,3 +1,5 @@
+import { breadcrumbLd, clinicLd, ldGraph } from "@/lib/jsonld";
+import { JsonLd } from "@/components/seo/SeoParts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -66,30 +68,20 @@ export function ClinicDetailView({ slug, locale }: { slug: string; locale: Local
     `${clinic.name} ${clinic.address}`,
   )}`;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "MedicalClinic",
-    name: clinic.name,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: clinic.address,
-      addressLocality: clinic.suburb,
-      addressRegion: clinic.state,
-      postalCode: clinic.postcode,
-      addressCountry: "AU",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: clinic.lat,
-      longitude: clinic.lng,
-    },
-    telephone: clinic.phone || undefined,
-    url: clinic.website || undefined,
-  };
+  const jsonLd = ldGraph(
+    breadcrumbLd(locale, [
+      ...(stateMeta ? [
+        { name: stateDisplay, path: "/" + stateMeta.slug },
+        { name: clinic.suburb + " " + clinic.postcode, path: "/" + stateMeta.slug + "/" + clinic.suburbSlug },
+      ] : []),
+      { name: clinic.name, path: "/clinic/" + clinic.slug },
+    ]),
+    clinicLd(clinic),
+  );
 
   return (
     <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
 
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
         <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">

@@ -1,3 +1,4 @@
+import { ldGraph, siteEntities } from "@/lib/jsonld";
 import { FeeLinks } from "./FeeQuestionView";
 import Link from "next/link";
 import { MapPin, Sparkles, ArrowRight } from "lucide-react";
@@ -11,14 +12,13 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { NearMeFinder } from "@/components/NearMeFinder";
-import { ExploreLinks } from "@/components/seo/SeoParts";
+import { ExploreLinks, JsonLd } from "@/components/seo/SeoParts";
 import { hubPath } from "@/lib/seo-meta";
 
 export function HomeView({ locale }: { locale: Locale }) {
   const isZh = locale === "zh";
 
   const faqSchema = {
-    "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: isZh
       ? [
@@ -77,7 +77,7 @@ export function HomeView({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-12" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
+      <JsonLd data={ldGraph(...siteEntities(), faqSchema)} />
 
       <NearMeFinder
         locale={locale}

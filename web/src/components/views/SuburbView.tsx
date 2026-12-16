@@ -1,8 +1,10 @@
+import { breadcrumbLd, clinicListLd, ldGraph } from "@/lib/jsonld";
+import { JsonLd } from "@/components/seo/SeoParts";
 import Link from "next/link";
 import { suburbHeading } from "@/lib/directory-metadata";
 import { notFound } from "next/navigation";
 import { hasLocality, CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb, gpAreaResults } from "@/lib/clinics";
-import { CATEGORY_ZH, SITE_URL, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
+import { CATEGORY_ZH, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
 import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
 import { ShareSuburbCard } from "@/components/ShareSuburbCard";
@@ -28,43 +30,17 @@ export function SuburbView({
 
   const combined = [...exact, ...nearby];
   const stateDisplay = localizeStateName(stateMeta.code, stateMeta.name, locale);
-  const homeUrl = `${SITE_URL}${withLocale(locale, "/")}`;
-  const stateUrl = `${SITE_URL}${withLocale(locale, `/${stateMeta.slug}`)}`;
-  const subUrl = `${SITE_URL}${withLocale(locale, `/${sub.stateSlug}/${sub.suburbSlug}`)}`;
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: isZh ? "首页" : "Home", item: homeUrl },
-          { "@type": "ListItem", position: 2, name: stateDisplay, item: stateUrl },
-          { "@type": "ListItem", position: 3, name: `${sub.suburb} ${sub.postcode}`, item: subUrl },
-        ],
-      },
-      ...(exact.length ? [{
-        "@type": "ItemList",
-        name: suburbHeading(sub, locale) + " " + sub.state + " " + sub.postcode,
-        numberOfItems: exact.length,
-        itemListElement: exact.map((c, idx) => ({
-          "@type": "ListItem",
-          position: idx + 1,
-          item: {
-            "@type": "MedicalClinic",
-            name: c.name,
-            address: c.address,
-            telephone: c.phone || undefined,
-            url: SITE_URL + withLocale(locale, "/clinic/" + c.slug),
-          },
-        })),
-      }] : []),
-    ],
-  };
+  const jsonLd = ldGraph(
+    breadcrumbLd(locale, [
+      { name: stateDisplay, path: "/" + stateMeta.slug },
+      { name: sub.suburb + " " + sub.postcode, path: "/" + sub.stateSlug + "/" + sub.suburbSlug },
+    ]),
+    ...(exact.length ? [clinicListLd(locale, suburbHeading(sub, locale) + " " + sub.state + " " + sub.postcode, exact)] : []),
+  );
 
   return (
     <div className="local-directory space-y-4 sm:space-y-6" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
 
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
         <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">

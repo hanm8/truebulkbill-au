@@ -158,3 +158,37 @@ test("duplicate GP slugs stay reachable, with one canonical URL and one result p
     assert.notEqual(clinicMetadata(mri[0].slug, lang).title, clinicMetadata(mri[1].slug, lang).title);
   }
 });
+
+const { siteEntities, breadcrumbLd, clinicLd, clinicListLd } = load(path.join(src, "lib/jsonld"));
+
+test("one root publisher and website with a public brand logo", () => {
+  const [org, site] = siteEntities();
+  assert.equal(org["@type"], "Organization");
+  assert.equal(site["@type"], "WebSite");
+  assert.equal(site.url, SITE_URL + "/");
+  assert.equal(site.publisher["@id"], org["@id"]);
+  const logo = fs.readFileSync(path.join(__dirname, "../public", new URL(org.logo).pathname));
+  assert.ok(logo.readUInt32BE(16) >= 112 && logo.readUInt32BE(20) >= 112);
+});
+
+test("localised clinic trail and listing share a clinic identity, without guessing hours", () => {
+  const c = { name: "Test GP", slug: "test-gp", address: "2 Main St, Carnegie VIC 3163",
+    suburb: "Carnegie", state: "VIC", postcode: "3163", open7Days: true };
+  const clinic = clinicLd(c);
+  assert.equal(clinic.address.streetAddress, "2 Main St");
+  assert.equal(clinicLd({...c, address: "Suite 1, 2 Main St"}).address.streetAddress, "Suite 1, 2 Main St");
+  assert.equal(clinic.telephone, undefined);
+  assert.equal(clinic.openingHoursSpecification, undefined);
+  for (const locale of ["en", "zh"]) {
+    const trail = breadcrumbLd(locale, [
+      {name: "Victoria", path: "/vic"}, {name: "Carnegie", path: "/vic/carnegie"},
+      {name: c.name, path: "/clinic/test-gp"},
+    ]).itemListElement;
+    const list = clinicListLd(locale, "Carnegie", [c]);
+    assert.deepEqual(trail.map(t => t.position), [1,2,3,4]);
+    assert.equal(list.numberOfItems, 1);
+    assert.equal(list.itemListElement[0].item["@id"], clinic["@id"]);
+    assert.equal(list.itemListElement[0].item.url, trail[3].item);
+    assert.equal(trail[3].item, SITE_URL + (locale === "zh" ? "/zh" : "") + "/clinic/test-gp");
+  }
+});

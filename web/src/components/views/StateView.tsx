@@ -1,3 +1,5 @@
+import { breadcrumbLd, ldGraph } from "@/lib/jsonld";
+import { JsonLd } from "@/components/seo/SeoParts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ALL_CLINICS, DATASET_STATS, STATE_META, getSuburbsByState } from "@/lib/clinics";
@@ -19,6 +21,7 @@ export function StateView({ stateSlug, locale }: { stateSlug: string; locale: Lo
 
   return (
     <div className="space-y-8" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
+      <JsonLd data={ldGraph(breadcrumbLd(locale, [{ name: stateDisplay, path: "/" + meta.slug }]))} />
       <nav aria-label={isZh ? "面包屑导航" : "Breadcrumb"} className="text-xs font-medium text-slate-500">
         <Link href={withLocale(locale, "/")} className="hover:text-emerald-700 hover:underline">
           {isZh ? "首页" : "Home"}
