@@ -1,8 +1,65 @@
-import type { Fields, Metric } from "./measurement";
+import { automated, dimensions, type Fields, type Metric } from "./measurement";
 
-let sid = "",
-  touched = 0,
-  source: Fields["source"];
+type Attribution = Pick<Fields, "source" | "medium" | "attribution">;
+type Visit = Attribution & { sid: string; touched: number };
+let visit: Visit | undefined;
+const visitKey = "tbb.visit.v2";
+const timeout = 30 * 60 * 1000;
+
+function classify(host: string): Fields["source"] {
+  if (!host) return "direct";
+  if (/^(www\.)?truebulkbill\.com\.au$/.test(host)) return "internal";
+  if (/(^|\.)(reddit\.com|redd\.it|redditmedia\.com|com\.reddit\.frontpage)$/.test(host)) return "reddit";
+  if (/(^|\.)(chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|perplexity\.ai)$/.test(host)) return "ai";
+  if (/^(www\.|m\.)?google\.(com|com\.au|co\.nz|co\.uk|ca|de|fr|co\.in|co\.jp|com\.sg)$/.test(host)
+      || host === "com.google.android.googlequicksearchbox") return "google";
+  if (/(^|\.)bing\.com$/.test(host)) return "bing";
+  if (/(^|\.)duckduckgo\.com$/.test(host)) return "duckduckgo";
+  return "other";
+}
+
+function entry(): Attribution {
+  const params = new URLSearchParams(location.search);
+  const tag = params.get("utm_source")?.trim().toLowerCase();
+  const hasAdClick = params.get("gclid") || params.get("gbraid") || params.get("wbraid");
+  if (tag) {
+    const source = dimensions.source.find(s => s === tag && !["direct","internal"].includes(s)) || classify(tag);
+    const medium = dimensions.medium.find(m => m === params.get("utm_medium")?.toLowerCase()) ??
+      (source === "google" && hasAdClick ? "cpc" : undefined);
+    return { source, attribution: "utm", medium };
+  }
+  if (hasAdClick)
+    return { source: "google", attribution: "ad_click", medium: "cpc" };
+  let host = "";
+  try { host = new URL(document.referrer).hostname; } catch { /* Absent or withheld. */ }
+  if (!host && /\bReddit\//i.test(navigator.userAgent)) return { source: "reddit", attribution: "app" };
+  if (!host && /\bGSA\//i.test(navigator.userAgent)) return { source: "google", attribution: "app" };
+  return { source: classify(host), attribution: host ? "referrer" : "missing" };
+}
+
+function currentVisit(now: number): Visit {
+  if (!visit || now - visit.touched >= timeout) {
+    const incoming = visit ? { source: "direct", attribution: "missing" } as const : entry();
+    const resume = !visit && (incoming.source === "internal" ||
+      (window.performance?.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload");
+    visit = { ...incoming, sid: crypto.randomUUID(), touched: now };
+    if (resume) {
+      try {
+        const prev = JSON.parse(window.sessionStorage.getItem(visitKey) || "null");
+        if (prev && now >= prev.touched && now - prev.touched < timeout &&
+            typeof prev.sid === "string" && /^[0-9a-f-]{36}$/.test(prev.sid) &&
+            dimensions.source.includes(prev.source) && dimensions.attribution.includes(prev.attribution)) {
+          visit = { sid: prev.sid, touched: now, source: prev.source, attribution: prev.attribution,
+            medium: dimensions.medium.find(m => m === prev.medium) };
+        }
+      } catch { /* In-memory fallback. */ }
+    }
+  }
+  visit.touched = now;
+  try { window.sessionStorage.setItem(visitKey, JSON.stringify(visit)); } catch { /* Storage disabled. */ }
+  return visit;
+}
+
 type Payload = Fields & { event: Metric; sid: string };
 let queue: Payload[] = [];
 let timer: number | undefined;
@@ -15,9 +72,22 @@ function testing() {
   try {
     if (qa === "1") window.localStorage?.setItem("tbb.exclude", "1");
     if (qa === "0") window.localStorage?.removeItem("tbb.exclude");
-    if (window.localStorage?.getItem("tbb.exclude") === "1") return true;
+    if (window.localStorage?.getItem("tbb.exclude") === "1") {
+      visit = undefined;
+      window.sessionStorage?.removeItem(visitKey);
+      return true;
+    }
+  } catch { /* Tab suppression can still work. */ }
+  try {
+    if (qa !== null || params.has("test")) {
+      visit = undefined;
+      window.sessionStorage?.removeItem(visitKey);
+    }
+    if (params.has("test") || qa === "1") window.sessionStorage?.setItem("tbb.test", "1");
+    if (qa === "0") window.sessionStorage?.removeItem("tbb.test");
+    if (window.sessionStorage?.getItem("tbb.test") === "1") return true;
   } catch { /* URL-based suppression also works without storage. */ }
-  return /[?&](qa|test)=/i.test(location.search);
+  return /[?&](qa|test)(=|&|$)/i.test(location.search);
 }
 
 function flush() {
@@ -66,30 +136,12 @@ export function track(event: Metric, fields: Fields = {}) {
       location.pathname.startsWith("/practice") ||
       navigator.doNotTrack === "1" ||
       ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl) ||
+      testing() ||
       navigator.webdriver ||
-      /bot|spider|crawler|headless|playwright|lighthouse|pagespeed|screenshot|synthetic|pingdom|chatgpt-user|claude-user|perplexity-user/i.test(navigator.userAgent) ||
-      testing()
+      automated(navigator.userAgent)
     )
       return;
-    const now = Date.now();
-    if (!sid || now - touched > 1800000) {
-      sid = crypto.randomUUID();
-      const host = document.referrer ? new URL(document.referrer).hostname : "";
-      source = !host
-        ? "direct"
-        : host === location.hostname
-          ? "internal"
-          : /(^|\.)(chatgpt\.com|chat\.openai\.com|claude\.ai|gemini\.google\.com|perplexity\.ai)$/.test(host)
-            ? "ai"
-          : /(^|\.)google\.com(\.au)?$/.test(host)
-            ? "google"
-            : /(^|\.)bing\.com$/.test(host)
-              ? "bing"
-              : /(^|\.)duckduckgo\.com$/.test(host)
-                ? "duckduckgo"
-                : "other";
-    }
-    touched = now;
+    const { sid, source, attribution, medium } = currentVisit(Date.now());
     const parts = location.pathname.split("/").filter(Boolean);
     const locale = parts[0] === "zh" ? "zh" : "en";
     if (locale === "zh") parts.shift();
@@ -100,6 +152,8 @@ export function track(event: Metric, fields: Fields = {}) {
       page,
       locale,
       source,
+      attribution,
+      medium,
       device: innerWidth < 768 ? "mobile" : "desktop",
       ...fields,
     });
