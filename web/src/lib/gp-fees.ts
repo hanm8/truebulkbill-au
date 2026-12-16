@@ -486,22 +486,29 @@ export function applyGPFees(
     s.gpCount++;
     s.totalClinics++;
   }
-  const added = clinics.length - base.length;
+  return { clinics, suburbs, stats: directoryStats(clinics, suburbs, stats) };
+}
+
+// Recompute from the actual listings. Counting additions alone overstates the
+// total when pending addresses and exact duplicate records are set aside.
+export function directoryStats(clinics: Clinic[], suburbs: SuburbSummary[], stats: DatasetStats): DatasetStats {
+  const byState: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  for (const c of clinics) {
+    byState[c.state] = (byState[c.state] ?? 0) + 1;
+    byCategory[c.category] = (byCategory[c.category] ?? 0) + 1;
+  }
   const ordered = [...suburbs].sort((a, b) => b.totalClinics - a.totalClinics || a.suburb.localeCompare(b.suburb));
   return {
-    clinics,
-    suburbs,
-    stats: {
-      ...stats,
-      totalClinics: clinics.length,
-      totalSuburbs: suburbs.length,
-      total100PercentBulkBilling: clinics.filter((c) => c.billingStatus === "100_percent_bulk_billing").length,
-      byState: { ...stats.byState, VIC: stats.byState.VIC + added },
-      byCategory: { ...stats.byCategory, gp: stats.byCategory.gp + added },
-      topSuburbs: ordered.slice(0, stats.topSuburbs.length),
-      topVicSuburbs: ordered.filter((s) => s.state === "VIC").slice(0, stats.topVicSuburbs.length),
-      topNswSuburbs: ordered.filter((s) => s.state === "NSW").slice(0, stats.topNswSuburbs.length),
-      topQldSuburbs: ordered.filter((s) => s.state === "QLD").slice(0, stats.topQldSuburbs.length),
-    },
+    ...stats,
+    totalClinics: clinics.length,
+    totalSuburbs: suburbs.length,
+    total100PercentBulkBilling: clinics.filter((c) => c.billingStatus === "100_percent_bulk_billing").length,
+    byState,
+    byCategory,
+    topSuburbs: ordered.slice(0, stats.topSuburbs.length),
+    topVicSuburbs: ordered.filter((s) => s.state === "VIC").slice(0, stats.topVicSuburbs.length),
+    topNswSuburbs: ordered.filter((s) => s.state === "NSW").slice(0, stats.topNswSuburbs.length),
+    topQldSuburbs: ordered.filter((s) => s.state === "QLD").slice(0, stats.topQldSuburbs.length),
   };
 }

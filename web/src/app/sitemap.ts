@@ -1,60 +1,41 @@
-import { localFeePages, localGPPath, questionSlugs } from "@/lib/fee-questions";
 import type { MetadataRoute } from "next";
-import { ALL_SUBURBS, STATE_META } from "@/lib/clinics";
-import { SITE_URL } from "@/lib/i18n";
+import { ALL_CLINICS, ALL_SUBURBS, STATE_META } from "@/lib/clinics";
+import { buildAlternates } from "@/lib/i18n";
 import { CITY_SLUGS, HUB_PAGES, cityPath } from "@/lib/cities";
+import { localFeePages, localGPPath, questionSlugs } from "@/lib/fee-questions";
+import { promoteClinic } from "@/lib/search-index";
 
-function bilingualEntry(
-  enPath: string,
-  priority: number,
-  changeFrequency: "daily" | "weekly"
-): MetadataRoute.Sitemap {
-  const now = new Date();
-  const clean = enPath.startsWith("/") ? enPath : `/${enPath}`;
-  const zhPath = clean === "/" ? "/zh" : `/zh${clean}`;
-  const alternates = {
-    languages: {
-      "en-AU": `${SITE_URL}${clean}`,
-      "zh-Hans-AU": `${SITE_URL}${zhPath}`,
-    },
-  };
-  return [
-    { url: `${SITE_URL}${clean}`, lastModified: now, changeFrequency, priority, alternates },
-    { url: `${SITE_URL}${zhPath}`, lastModified: now, changeFrequency, priority, alternates },
-  ];
-}
+// Re-evaluate time-limited website evidence and practice confirmations.
+export const revalidate = 3600;
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const entries: MetadataRoute.Sitemap = [
-    ...bilingualEntry("/", 1.0, "daily"),
-    ...bilingualEntry("/tools/gap-fee-calculator", 0.9, "weekly"),
-    ...bilingualEntry("/terms", 0.3, "weekly"),
-    ...bilingualEntry("/privacy", 0.3, "weekly"),
-  ];
-
-  for (const question of questionSlugs) {
-    entries.push(...bilingualEntry("/guides/" + question, 0.85, "weekly"));
-  }
-  for (const suburb of Object.keys(localFeePages)) {
-    entries.push(...bilingualEntry(localGPPath(suburb), 0.85, "weekly"));
-  }
-
-  for (const slug of CITY_SLUGS) {
-    entries.push(...bilingualEntry(cityPath(slug), 0.9, "weekly"));
-  }
-  for (const hub of HUB_PAGES) {
-    entries.push(...bilingualEntry(hub.path, 0.9, "weekly"));
-  }
-
-  for (const st of Object.keys(STATE_META)) {
-    entries.push(...bilingualEntry(`/${st}`, 0.9, "daily"));
-  }
-
+  const paths = new Set([
+    "/",
+    "/tools/gap-fee-calculator",
+    "/terms",
+    "/privacy",
+    ...questionSlugs.map((slug) => "/guides/" + slug),
+    ...Object.keys(localFeePages).map(localGPPath),
+    ...CITY_SLUGS.map(cityPath),
+    ...HUB_PAGES.map((hub) => hub.path),
+    ...Object.keys(STATE_META).map((state) => "/" + state),
+  ]);
   for (const sub of ALL_SUBURBS) {
-    entries.push(
-      ...bilingualEntry(`/${sub.stateSlug}/${sub.suburbSlug}`, sub.totalClinics >= 5 ? 0.85 : 0.7, "weekly")
-    );
+    if (sub.totalClinics > 0) paths.add("/" + sub.stateSlug + "/" + sub.suburbSlug);
+  }
+  const now = Date.now();
+  for (const clinic of ALL_CLINICS) {
+    if (promoteClinic(clinic, now)) paths.add("/clinic/" + clinic.slug);
   }
 
+  // Use exactly the language cluster in the HTML head. There is no reliable
+  // page-level modification history, so omit lastmod instead of using build time.
+  const entries: MetadataRoute.Sitemap = [];
+  for (const path of paths) {
+    const { languages } = buildAlternates(path);
+    for (const url of [languages["en-AU"], languages["zh-Hans-AU"]]) {
+      entries.push({ url, alternates: { languages } });
+    }
+  }
   return entries;
 }

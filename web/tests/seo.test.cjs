@@ -1,0 +1,160 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+
+// Load the actual Next metadata modules with the application's @/ alias.
+const src = path.resolve(__dirname, "../src");
+const modules = new Map();
+function load(file) {
+  if (file.endsWith(".json")) return require(file);
+  if (modules.has(file)) return modules.get(file);
+  const code = ts.transpileModule(fs.readFileSync(file + ".ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const exports = {};
+  modules.set(file, exports);
+  new Function("exports", "require", code)(exports, (name) => {
+    if (name.startsWith("@/")) return load(path.join(src, name.slice(2)));
+    if (name.startsWith(".")) return load(path.resolve(path.dirname(file), name));
+    return require(name);
+  });
+  return exports;
+}
+const directory = load(path.join(src, "lib/clinics"));
+const { promoteClinic } = load(path.join(src, "lib/search-index"));
+const { suburbMetadata, clinicMetadata } = load(path.join(src, "lib/directory-metadata"));
+const { DATASET_STATS } = directory;
+const { SITE_URL } = load(path.join(src, "lib/i18n"));
+const entries = load(path.join(src, "app/sitemap")).default();
+const byUrl = new Map(entries.map((entry) => [entry.url, entry]));
+const hasPath = (p) => byUrl.has(SITE_URL + p);
+
+test("every submitted URL is unique and in a complete reciprocal language pair", () => {
+  assert.equal(entries.length, byUrl.size);
+  assert(hasPath("/") && hasPath("/zh"));
+  for (const entry of entries) {
+    const languages = entry.alternates.languages;
+    assert.deepEqual(Object.keys(languages).sort(), ["en-AU", "x-default", "zh-Hans-AU"]);
+    assert.equal(languages["x-default"], languages["en-AU"]);
+    assert.notEqual(languages["en-AU"], languages["zh-Hans-AU"]);
+    assert(Object.values(languages).includes(entry.url));
+    for (const url of Object.values(languages)) assert.deepEqual(byUrl.get(url)?.alternates.languages, languages);
+    assert(!("lastModified" in entry), "a build timestamp is not a page modification date");
+    assert.doesNotMatch(new URL(entry.url).pathname, /\/(api|practice|tbc)(\/|$)/);
+    assert.equal(new URL(entry.url).search, "");
+  }
+});
+
+test("keep small and remote localities, plus the authored GP page even without a local GP", () => {
+  const { ALL_CLINICS, ALL_SUBURBS } = directory;
+  assert.equal(DATASET_STATS.totalClinics, ALL_CLINICS.length);
+  assert.equal(DATASET_STATS.totalSuburbs, ALL_SUBURBS.length);
+  const keys = new Set(ALL_CLINICS.map((c) => "/" + c.state.toLowerCase() + "/" + c.suburbSlug));
+  for (const s of ALL_SUBURBS) {
+    const route = "/" + s.stateSlug + "/" + s.suburbSlug;
+    assert(keys.has(route) && hasPath(route) && hasPath("/zh" + route), route);
+  }
+  assert(hasPath("/vic/murrumbeena/bulk-billing-gp"));
+  assert(hasPath("/nt/lajamanu"));
+  assert(directory.hasLocality({ suburbSlug: "darwin", postcode: "0800" }));
+  assert(!directory.hasLocality({ suburbSlug: "tbc", postcode: "0800" }));
+  assert(!directory.hasLocality({ suburbSlug: "darwin", postcode: "" }));
+  for (const [state, count] of Object.entries(DATASET_STATS.byState)) {
+    assert.equal(count, ALL_CLINICS.filter((c) => c.state === state).length);
+  }
+});
+
+test("provisional addresses are preserved as records but excluded from discovery and directions", () => {
+  for (const clinic of require("../src/data/clinics.json").filter((c) => !directory.hasClinicAddress(c))) {
+    assert.equal(directory.getClinicBySlug(clinic.slug).id, clinic.id);
+    assert(!directory.ALL_CLINICS.some((c) => c.id === clinic.id));
+    assert(!hasPath("/clinic/" + clinic.slug));
+    for (const lang of ["en", "zh"]) assert.equal(clinicMetadata(clinic.slug, lang).robots.index, false);
+  }
+  for (const s of directory.ALL_SUBURBS) assert(directory.hasLocality(s));
+});
+
+test("profile promotion requires a usable address, contact and current evidence", () => {
+  const now = Date.parse("2026-12-16T01:00:00Z");
+  const evidence = { state: "consistent", government: true, feeUrl: "https://example.org/fees", checkedAt: "2026-12-15" };
+  const clinic = {
+    name: "Example clinic", category: "gp", suburbSlug: "darwin", postcode: "0800",
+    address: "1 Example St", phone: "0812345678", gpEvidence: evidence,
+  };
+  const eligible = (patch) => promoteClinic({ ...clinic, gpEvidence: { ...evidence, ...patch } }, now);
+  assert(eligible({}));
+  assert(!eligible({ government: false }));
+  assert(!eligible({ state: "government_only" }));
+  assert(!eligible({ state: "review" }));
+  assert(!eligible({ state: "conditional" }));
+  assert(!eligible({ state: "conditional", policy: { en: "Weekdays only", zh: " " } }));
+  assert(eligible({ state: "conditional", policy: { en: "Weekdays only", zh: "仅限工作日" } }));
+  for (const checkedAt of [undefined, "not dated", "2026-12-17", "2026-11-01"]) assert(!eligible({ checkedAt }));
+  assert(!eligible({ feeUrl: "not a web link" }));
+  for (const change of [{ category: "urgent-care" }, { address: "TBC" }, { phone: null }, { postcode: "" }]) {
+    assert(!promoteClinic({ ...clinic, ...change }, now));
+  }
+  assert(promoteClinic({ ...clinic, phone: null, bookingUrl: "https://example.org/book" }, now));
+  const confirmation = {
+    billing: "conditional", newPatients: "unknown", confirmedAt: "2026-12-01",
+    reviewedAt: "2026-12-02", expiresAt: "2027-01-01", summary: "Weekdays only",
+  };
+  assert(eligible({ state: "review", confirmation }));
+  assert(!eligible({ state: "review", confirmation: { ...confirmation, expiresAt: "2026-12-14" } }));
+});
+
+test("selected profiles match the same canonical links and language targets as their HTML", () => {
+  for (const c of directory.ALL_CLINICS) {
+    const path = "/clinic/" + c.slug;
+    assert.equal(hasPath(path), promoteClinic(c), c.slug);
+    if (!hasPath(path)) continue;
+    for (const lang of ["en", "zh"]) {
+      const meta = clinicMetadata(c.slug, lang);
+      const canonical = SITE_URL + (lang === "zh" ? "/zh" : "") + path;
+      assert.equal(meta.alternates.canonical, canonical);
+      assert.deepEqual(meta.alternates.languages, byUrl.get(canonical).alternates.languages);
+      assert(meta.title.includes(c.name));
+    }
+  }
+});
+
+test("suburb snippets reflect real care types and avoid indexing a completely empty legacy route", () => {
+  const place = directory.ALL_SUBURBS.find((s) => s.totalClinics === 1 && s.uccCount === 1);
+  assert(place);
+  const { exact } = directory.getClinicsForSuburb(place.stateSlug, place.suburbSlug);
+  for (const lang of ["en", "zh"]) {
+    const meta = suburbMetadata(place.stateSlug, place.suburbSlug, lang);
+    assert.doesNotMatch(meta.title, /GP|家庭医生/);
+    assert(meta.description.includes(exact[0].name));
+    assert.deepEqual(meta.alternates.languages, byUrl.get(meta.alternates.canonical).alternates.languages);
+    assert.equal(suburbMetadata("vic", "tbc", lang).robots.index, false);
+    assert.equal(suburbMetadata("nt", "ranken", lang).robots.index, false);
+    assert.equal(suburbMetadata("qld", "southport-park", lang).robots?.index, undefined);
+  }
+});
+
+test("duplicate GP slugs stay reachable, with one canonical URL and one result per exact record", () => {
+  const all = new Set(directory.ALL_CLINICS.map((c) => c.slug));
+  for (const row of require("../src/data/clinics.json")) {
+    const slug = directory.canonicalClinicSlug(row.slug);
+    if (slug === row.slug) continue;
+    const alias = directory.getClinicBySlug(row.slug);
+    const primary = directory.getClinicBySlug(slug);
+    assert.equal(alias.category, "gp");
+    assert.deepEqual({ ...alias, id: primary.id, slug }, primary);
+    assert(!all.has(row.slug) && all.has(slug));
+    assert(!hasPath("/clinic/" + row.slug));
+    for (const lang of ["en", "zh"]) {
+      assert.deepEqual(clinicMetadata(row.slug, lang).alternates, clinicMetadata(slug, lang).alternates);
+    }
+  }
+  const mri = directory.ALL_CLINICS.filter((c) => c.name === "Spectrum Medical Imaging" &&
+    c.category === "mri-imaging" && c.suburb === "Randwick");
+  assert.equal(mri.length, 2);
+  assert.notEqual(mri[0].lspn, mri[1].lspn);
+  for (const lang of ["en", "zh"]) {
+    assert.notEqual(clinicMetadata(mri[0].slug, lang).title, clinicMetadata(mri[1].slug, lang).title);
+  }
+});
