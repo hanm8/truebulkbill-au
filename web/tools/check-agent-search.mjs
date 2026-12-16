@@ -18,7 +18,7 @@ const html = await (await fetch(base)).text();
 for (const path of paths) assert.ok(html.includes('href="' + path + '"'));
 assert.equal((await fetch(mcp)).status, 405);
 assert.equal((await fetch(mcp, {method:"POST", headers:{Origin:"https://example.test"}})).status, 403);
-await client.connect(new StreamableHTTPClientTransport(mcp));
+await client.connect(new StreamableHTTPClientTransport(mcp, { requestInit: { headers: { "x-directory-test": "1" } } }));
 try {
   assert.ok(client.getInstructions().includes(site));
   const { tools } = await client.listTools();
@@ -33,7 +33,7 @@ try {
     {q:"Carnegie Central Medical Clinic",day:"sat",lang:"zh"},
   ]) {
     const answer = await call(args);
-    const response = await fetch(api, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});
+    const response = await fetch(api, {method:"POST",headers:{"Content-Type":"application/json","x-directory-test":"1"},body:JSON.stringify(args)});
     assert.equal(response.status, 200);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
     const data = await response.json();

@@ -18,7 +18,7 @@ const clinics = compile("lib/clinics", path =>
 const agent = compile("lib/agent-search", path => ({
   "./clinics": clinics, "./gp-fees": gp, "./directory-attribution": compile("lib/directory-attribution"),
 }[path] ?? require(path)));
-const api = compile("app/api/agent/clinics/route", () => agent);
+const api = compile("app/api/agent/clinics/route", path => path.endsWith("agent-usage") ? { countLookup() {} } : agent);
 const send = body => api.POST(new Request("https://truebulkbill.com.au/api/agent/clinics", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 }));

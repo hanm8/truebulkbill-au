@@ -44,7 +44,7 @@ export function DirectoryMetrics() {
     }
     const selector = '[data-action],a[href*="/clinic/"]';
     function click(e: MouseEvent) {
-      if (e.type === "auxclick" && e.button !== 1) return;
+      if (!e.isTrusted || (e.type === "auxclick" && e.button !== 1)) return;
       const link = e.target instanceof Element && e.target.closest(selector);
       if (link) track("clinic_action_clicked", context(link));
     }
@@ -107,6 +107,17 @@ export function DirectoryMetrics() {
         }
       }
     }
+    // Interaction evidence only. Do not capture keys, tap locations or input.
+    const inputEvents = ["pointerdown", "keydown", "wheel"] as const;
+    function stopInput() {
+      for (const name of inputEvents) window.removeEventListener(name, firstInput, true);
+    }
+    function firstInput(event: Event) {
+      if (!event.isTrusted || document.hidden) return;
+      stopInput();
+      track("finder_interaction");
+    }
+    for (const name of inputEvents) window.addEventListener(name, firstInput, { capture: true, passive: true });
     const init = requestAnimationFrame(() => {
       track("$pageview");
       watch();
@@ -117,6 +128,7 @@ export function DirectoryMetrics() {
     document.addEventListener("visibilitychange", refresh);
     changes.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["inert"] });
     return () => {
+      stopInput();
       cancelAnimationFrame(init);
       changes.disconnect();
       observer.disconnect();

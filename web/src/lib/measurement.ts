@@ -1,6 +1,7 @@
 // Closed vocabulary shared with the server. Never forward arbitrary strings.
 export const events = [
   "$pageview",
+  "finder_interaction",
   "search_started",
   "search_submitted",
   "suggestion_selected",
@@ -43,7 +44,9 @@ export const dimensions = {
   ],
   locale: ["en", "zh"],
   device: ["mobile", "desktop"],
-  source: ["google", "bing", "duckduckgo", "direct", "internal", "other"],
+  attribution: ["utm", "referrer", "missing", "ad_click", "app"],
+  medium: ["social", "organic", "cpc", "paid_social", "referral"],
+  source: ["reddit", "google", "bing", "duckduckgo", "direct", "internal", "ai", "other"],
   action: ["book", "call", "website", "directions", "fees", "details"],
   placement: ["card", "detail", "map", "other"],
   position: ["1", "2", "3", "4-10", "11+"],
@@ -57,3 +60,9 @@ export const dimensions = {
 } as const;
 export type Metric = (typeof events)[number];
 export type Fields = { [K in keyof typeof dimensions]?: (typeof dimensions)[K][number] };
+
+
+// Keep client and ingestion checks identical. Never transmit a raw user agent.
+export function automated(ua: string) {
+  return !ua || /bot\b|spider|crawler|headless|playwright|lighthouse|pagespeed|screenshot|synthetic|pingdom|chatgpt-user|claude-user|perplexity-user|preview|phantomjs|puppeteer|prerender/i.test(ua);
+}
