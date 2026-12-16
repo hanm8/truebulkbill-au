@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { ALL_SUBURBS, getClinicsForSuburb } from "@/lib/clinics";
-import { buildAlternates } from "@/lib/i18n";
+import { suburbMetadata } from "@/lib/directory-metadata";
+import { ALL_SUBURBS } from "@/lib/clinics";
 import { SuburbView } from "@/components/views/SuburbView";
 
 export const dynamicParams = true;
@@ -18,13 +18,7 @@ export async function generateMetadata({
   params: Promise<{ state: string; suburb: string }>;
 }): Promise<Metadata> {
   const { state, suburb } = await params;
-  const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb);
-  if (!sub) return {};
-  return {
-    title: `GPs and Clinics in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length} Local + ${nearby.length} Nearby)`,
-    description: `Compare ${sub.gpCount} listed GP clinics, ${sub.uccCount} Medicare Urgent Care Clinics, and ${sub.mriCount} Medicare MRI units in ${sub.suburb} ${sub.state} ${sub.postcode} plus ${nearby.length} clinics within 10km. Confirm GP fees before booking.`,
-    alternates: buildAlternates(`/${sub.stateSlug}/${sub.suburbSlug}`),
-  };
+  return suburbMetadata(state, suburb, "en");
 }
 
 export default async function SuburbPage({

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb } from "@/lib/clinics";
+import { hasLocality, CATEGORY_META, DATASET_STATS, STATE_META, getClinicsForSuburb } from "@/lib/clinics";
 import { CATEGORY_ZH, localizeStateName, withLocale, type Locale } from "@/lib/i18n";
 import { DirectoryClinicCard } from "@/components/DirectoryClinicCard";
 import { ClinicMap } from "@/components/ClinicMap";
@@ -22,7 +22,7 @@ export function SuburbCategoryView({
   if (!stateMeta || !catMeta) notFound();
 
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(stateSlug, suburbSlug, catMeta.key, 15);
-  if (!sub) notFound();
+  if (!sub || !hasLocality(sub)) notFound();
 
   const combined = [...exact, ...nearby];
   const stateDisplay = localizeStateName(stateMeta.code, stateMeta.name, locale);

@@ -1,7 +1,8 @@
 import { LocalGPView, areaMeta, gpArea } from "@/components/views/LocalGPView";
+import { omitFromIndex } from "@/lib/search-index";
 import { localFeePages } from "@/lib/fee-questions";
 import type { Metadata } from "next";
-import { ALL_SUBURBS, CATEGORY_META, getClinicsForSuburb } from "@/lib/clinics";
+import { hasLocality, ALL_SUBURBS, CATEGORY_META, getClinicsForSuburb } from "@/lib/clinics";
 import { buildAlternates } from "@/lib/i18n";
 import { SuburbCategoryView } from "@/components/views/SuburbCategoryView";
 
@@ -37,6 +38,7 @@ export async function generateMetadata({
   if (!catMeta) return {};
   const { exact, nearby, suburb: sub } = getClinicsForSuburb(state, suburb, catMeta.key, 15);
   if (!sub) return {};
+  if (!hasLocality(sub) || !(exact.length || nearby.length)) return { robots: omitFromIndex };
   const label = catMeta.key === "gp" ? "Bulk billing and GP fees" : catMeta.label;
   return {
     title: `${label} in ${sub.suburb} ${sub.state} ${sub.postcode} (${exact.length + nearby.length} Clinics)`,
