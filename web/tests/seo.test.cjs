@@ -193,3 +193,51 @@ test("localised clinic trail and listing share a clinic identity, without guessi
     assert.equal(trail[3].item, SITE_URL + (locale === "zh" ? "/zh" : "") + "/clinic/test-gp");
   }
 });
+
+const { clinicSnippet } = load(path.join(src, "lib/clinic-snippet"));
+const sample = {
+  name: "Example Practice", suburb: "Eltham", state: "VIC", postcode: "3095", category: "gp",
+  phone: "(03) 5550 1234", bookingProvider: "HotDoc", bookingUrl: "https://example.org/book",
+};
+const snippet = (evidence, lang = "en", fields = {}) =>
+  clinicSnippet({ ...sample, ...fields, gpEvidence: evidence }, lang);
+
+test("GP snippets distinguish directory listings, private fees and uncertain visits", () => {
+  const listing = snippet({state:"government_only", government:true});
+  assert.match(listing.title, /Example Practice – Bulk billing & booking in Eltham/);
+  assert.match(listing.description, /Listed for bulk billing.*Medicare.*Book via HotDoc/);
+  const check = snippet({state:"review", government:true});
+  assert.match(check.description, /unconfirmed.*Call .*5550.*Book via HotDoc/);
+  assert.match(snippet({state:"private"}).title, /Private billing/);
+  assert.match(snippet({state:"consistent",government:true}).description, /eligible standard Medicare/);
+  assert.doesNotMatch(snippet(undefined, "en", {phone:null, bookingUrl:null}).description, /Call|HotDoc|Book online/);
+  assert.match(snippet({state:"review"}, "zh").description, /尚未核实.*致电/);
+});
+
+test("conditional snippets retain age, time and doctor exceptions and drop stale rules", () => {
+  const policy = {en:"Under 16 only. Selected GPs on weekdays. Weekend fees apply.", zh:"未满 16 岁，仅限工作日指定医生。周末收费。"};
+  const e = {state:"conditional",government:true,checkedAt:new Date().toISOString(),policy};
+  for (const lang of ["en","zh"]) {
+    const current = snippet(e, lang);
+    assert(current.description.includes(policy[lang]));
+    assert(current.description.includes("HotDoc"));
+    const stale = snippet({...e, checkedAt:"2020-01-01"},lang);
+    assert(!stale.description.includes(policy[lang]));
+  }
+});
+
+test("all published snippets match real contact channels and preserve social metadata", () => {
+  for (const c of directory.ALL_CLINICS.filter(directory.hasClinicAddress)) {
+    for (const locale of ["en", "zh"]) {
+      const m = clinicMetadata(c.slug, locale);
+      assert(m.title.includes(c.name), c.slug);
+      assert.equal(m.openGraph.title, m.title);
+      assert.equal(m.openGraph.description, m.description);
+      assert.doesNotMatch(m.description, /undefined|null|\$\d|100%/);
+      if (!c.bookingUrl) assert.doesNotMatch(m.description, /Book via|Book online|在线预约|HotDoc/);
+      if (c.category === "gp" && !c.phone) assert.doesNotMatch(m.description, /Call \(|致电 \(/);
+      if (c.category.endsWith("-imaging")) assert.match(m.description, /referral|转诊/);
+      if (c.category === "urgent-care") assert.match(m.description, /No appointment|无需预约/);
+    }
+  }
+});
