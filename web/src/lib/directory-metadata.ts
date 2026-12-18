@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { canonicalClinicSlug, hasLocality, hasClinicAddress, getClinicBySlug, getClinicsForSuburb, type SuburbSummary } from "./clinics";
-import { buildAlternates, buildZhAlternates, localizeClinicBadge, type Locale } from "./i18n";
-import { omitFromIndex, promoteClinic } from "./search-index";
+import { buildAlternates, buildZhAlternates, type Locale } from "./i18n";
+import { clinicSnippet } from "./clinic-snippet";
+import { omitFromIndex } from "./search-index";
 
 function page(locale: Locale, path: string, title: string, description: string): Metadata {
   const alternates = locale === "zh" ? buildZhAlternates(path) : buildAlternates(path);
@@ -78,27 +79,7 @@ export function clinicMetadata(slug: string, locale: Locale): Metadata {
   if (!hasClinicAddress(clinic)) {
     return { title: clinic.name + (zh ? " · 地址待确认" : " – Address unconfirmed"), robots: omitFromIndex };
   }
-  const location = [clinic.suburb, clinic.state, clinic.postcode].join(" ");
   const path = "/clinic/" + canonicalClinicSlug(clinic.slug);
-  if (promoteClinic(clinic)) {
-    const action = clinic.bookingUrl ? (zh ? "查看预约链接" : "Find booking options") : (zh ? "查看联系电话" : "Find the phone number");
-    const title = zh ? clinic.name + " 的 GP 收费与免自付条件" : "Does " + clinic.name + " bulk bill?";
-    const description = zh
-      ? clinic.name + "（" + location + "）。查看诊所的收费说明和适用条件。" + action + "，预约时确认本次问诊是否免自付。"
-      : "Check GP billing at " + clinic.name + " in " + location + ". " + action + " and confirm eligibility with the practice.";
-    return page(locale, path, title, description);
-  }
-  const badge = localizeClinicBadge(clinic, locale);
-  if (clinic.category === "mri-imaging" || clinic.category === "pet-imaging") {
-    const scan = clinic.category === "mri-imaging" ? "MRI" : "PET";
-    const street = clinic.address.split(",")[0].trim();
-    return page(locale, path,
-      clinic.name + " " + scan + (zh ? " 检查 · " : " – ") + street + ", " + clinic.suburb,
-      zh ? clinic.name + " 的 " + scan + " 检查地点：" + clinic.address + "。查看路线，预约前请确认 Medicare 适用条件。"
-        : scan + " at " + clinic.name + ", " + clinic.address + ". Get directions and check Medicare eligibility before booking.");
-  }
-  return page(locale, path,
-    zh ? clinic.name + " — " + badge + "（" + location + "）" : clinic.name + " — " + badge + " in " + location,
-    zh ? clinic.name + " 地址：" + clinic.address + "。查看收费说明、适用条件、信息来源及路线。"
-      : clinic.name + " (" + clinic.address + "). " + clinic.billingNote + " Check billing information and directions.");
+  const { title, description } = clinicSnippet(clinic, locale);
+  return page(locale, path, title, description);
 }
