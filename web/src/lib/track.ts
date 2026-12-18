@@ -90,6 +90,31 @@ function testing() {
   return /[?&](qa|test)(=|&|$)/i.test(location.search);
 }
 
+// Keep the firewall clearance on our own host. Send no path or query in Referer.
+// A no-referrer POST can send Origin: null, which our API correctly rejects.
+function sendMetrics(payload: unknown, diagnostic = false) {
+  return fetch("/api/metrics", {
+    method: "POST",
+    mode: "same-origin",
+    credentials: "same-origin",
+    referrerPolicy: "origin",
+    redirect: "error",
+    keepalive: true,
+    headers: diagnostic
+      ? { "Content-Type": "application/json", "X-Directory-Test": "1" }
+      : { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+// One explicit operator check, with a new random ID and no visitor context.
+export async function checkDelivery() {
+  if (location.search !== "?test=delivery" || navigator.doNotTrack === "1" ||
+      ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl)) return "Disabled";
+  const response = await sendMetrics({ event: "$pageview", page: "home", sid: crypto.randomUUID() }, true);
+  return response.headers.get("X-Directory-Delivered") === "1" ? "QA delivered" : "Not delivered (" + response.status + ")";
+}
+
 function flush() {
   if (!queue.length) return;
   window.clearTimeout(timer);
@@ -100,14 +125,7 @@ function flush() {
   timer = undefined;
   if (testing()) return;
   try {
-    void fetch("/api/metrics", {
-      method: "POST",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      keepalive: true,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(batch.length === 1 ? batch[0] : { batch }),
-    }).catch(() => {});
+    void sendMetrics(batch.length === 1 ? batch[0] : { batch }).catch(() => {});
   } catch {
     /* The directory works without analytics. */
   }

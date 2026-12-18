@@ -53,6 +53,7 @@ test("only an anonymous allowlisted event reaches the project", async () => {
   await post({ sid: "secret" });
   await post({}, { "sec-gpc": "1" });
   await post({}, { origin: "https://other.example" });
+  await post({}, { origin: "null" });
   await post({}, { "user-agent": "Googlebot" });
   assert.equal(calls.length, 1);
   assert(!JSON.stringify(calls).includes("secret"));
@@ -206,15 +207,20 @@ function visitor({ search = "", referrer = "", ua = browserUA, webdriver = false
   const storageAPI = {
     getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k),
   };
-  const { track } = compile("src/lib/track.ts", {
+  const requests = [];
+  const { track, checkDelivery } = compile("src/lib/track.ts", {
     navigator: { userAgent: ua, webdriver }, location, innerWidth: 390,
     document: { referrer, removeEventListener() {} },
     window: { clearTimeout() {}, removeEventListener() {}, sessionStorage: storageAPI,
       performance: { getEntriesByType: () => [{ type: reload ? "reload" : "navigate" }] } },
-    fetch: async (_, opts) => sent.push(JSON.parse(opts.body)),
+    fetch: async (url, opts) => {
+      requests.push({url, opts});
+      sent.push(JSON.parse(opts.body));
+      return new Response(null, { status: 204, headers: {"X-Directory-Delivered":"1"} });
+    },
   });
   track("$pageview");
-  return { sent, track, location };
+  return { sent, track, location, requests, checkDelivery };
 }
 
 test("campaigns, web and app referrals resolve without exposing raw strings", () => {
@@ -312,4 +318,23 @@ test("server filters automated and preview traffic and only sends broad PostHog 
   assert.equal(direct.$referring_domain,"$direct");
   assert.equal(paid.utm_medium,"cpc");
   assert.doesNotMatch(JSON.stringify(calls), /private|Mozilla|gclid/);
+});
+
+test("same-origin clearance and origin-only referrer for production and isolated QA", async () => {
+  const live = visitor();
+  assert.equal(await live.checkDelivery(), "Disabled");
+  const qa = visitor({search:"?test=delivery"});
+  assert.equal(qa.requests.length, 0);
+  assert.equal(await qa.checkDelivery(), "QA delivered");
+  for (const run of [live, qa]) {
+    assert.equal(run.requests.length, 1);
+    const {url, opts} = run.requests[0];
+    assert.equal(url, "/api/metrics");
+    assert.equal(opts.mode, "same-origin");
+    assert.equal(opts.credentials, "same-origin");
+    assert.equal(opts.referrerPolicy, "origin");
+    assert.equal(opts.redirect, "error");
+    assert.equal(opts.headers["X-Directory-Test"], run === qa ? "1" : undefined);
+  }
+  assert.deepEqual(Object.keys(qa.sent[0]).sort(), ["event","page","sid"]);
 });

@@ -1,11 +1,12 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { track } from "@/lib/track";
+import { useEffect, useState } from "react";
+import { track, checkDelivery } from "@/lib/track";
 import type { Fields } from "@/lib/measurement";
 
 export function DirectoryMetrics() {
   const path = usePathname();
+  const [diagnostic, setDiagnostic] = useState("");
   useEffect(() => {
     if (path === "/practice" || path.startsWith("/practice/")) return;
     const start = performance.now();
@@ -119,6 +120,7 @@ export function DirectoryMetrics() {
     }
     for (const name of inputEvents) window.addEventListener(name, firstInput, { capture: true, passive: true });
     const init = requestAnimationFrame(() => {
+      setDiagnostic(path === "/" && location.search === "?test=delivery" ? "Check delivery" : "");
       track("$pageview");
       watch();
     });
@@ -139,5 +141,12 @@ export function DirectoryMetrics() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [path]);
-  return null;
+  if (!diagnostic || path !== "/") return null;
+  return (
+    <button type="button" className="fixed bottom-4 left-4 z-50 rounded bg-black p-3 text-white"
+      disabled={diagnostic !== "Check delivery"} onClick={async () => {
+        setDiagnostic("Checking…");
+        setDiagnostic(await checkDelivery().catch(() => "Delivery failed"));
+      }}>{diagnostic}</button>
+  );
 }
