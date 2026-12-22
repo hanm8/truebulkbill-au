@@ -9,7 +9,9 @@ function page(locale: Locale, path: string, title: string, description: string):
   return {
     title,
     description,
-    alternates,
+    alternates: { ...alternates, types: {
+      "text/markdown": alternates.canonical.replace(/^(https?:\/\/[^/]+)/, "$1/read") + ".md",
+    } },
     openGraph: {
       type: "website",
       siteName: "TrueBulkBill AU",

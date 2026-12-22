@@ -79,6 +79,11 @@ export function HomeView({ locale }: { locale: Locale }) {
     <div className="space-y-12" lang={isZh ? "zh-Hans-AU" : "en-AU"}>
       <JsonLd data={ldGraph(...siteEntities(), faqSchema)} />
 
+      <noscript>
+        <p className="p-4 text-center"><a className="underline" href="#states">
+          {isZh ? "按州和城区查找诊所及收费条件" : "Browse clinics and billing conditions by state and suburb"}
+        </a></p>
+      </noscript>
       <NearMeFinder
         locale={locale}
         stats={{

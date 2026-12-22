@@ -241,3 +241,31 @@ test("all published snippets match real contact channels and preserve social met
     }
   }
 });
+
+const {directoryMarkdown} = load(path.join(src, "lib/directory-markdown"));
+const {detailVisitRules} = load(path.join(src, "lib/gp-fees"));
+test("Markdown uses visible clinic rules and real booking channels in both languages", () => {
+  for (const lang of ["en","zh"]) {
+    const prefix=lang==="zh"?["zh"]:[];
+    for(const c of [directory.ALL_CLINICS.find(c=>c.gpEvidence?.feeUrl && c.bookingUrl),
+        directory.ALL_CLINICS.find(c=>c.category==="gp" && !c.bookingUrl)]) {
+      assert.ok(c);
+      const md=directoryMarkdown([...prefix,"clinic",c.slug+".md"]);
+      const alt=clinicMetadata(c.slug,lang).alternates;
+      assert.equal(md.source,alt.canonical);
+      assert.equal(alt.types["text/markdown"],SITE_URL+"/read/"+[...prefix,"clinic",directory.canonicalClinicSlug(c.slug)+".md"].join("/"));
+      for(const r of detailVisitRules(c.gpEvidence))assert.ok(md.body.includes(r[lang]),r[lang]);
+      if(c.bookingUrl)assert.ok(md.body.includes(new URL(c.bookingUrl).href));
+      else assert.doesNotMatch(md.body,/Book online|在线预约/);
+      assert.doesNotMatch(md.body,/practiceKey|gpEvidence|latitude|longitude|\$\d/);
+    }
+    const area=directoryMarkdown([...prefix,"vic","carnegie.md"]);
+    assert.equal(area.source,suburbMetadata("vic","carnegie",lang).alternates.canonical);
+    const {exact,nearby}=directory.getClinicsForSuburb("vic","carnegie");
+    for(const c of exact.concat(nearby))assert.ok(area.body.includes("/clinic/"+directory.canonicalClinicSlug(c.slug)));
+  }
+});
+test("Markdown refuses private, missing and malformed paths",()=>{
+  for(const parts of [["practice","admin.md"],["api","checkins.md"],["vic","../x.md"],["clinic","missing.md"],["vic","carnegie"],["zh","vic","carnegie.md","x"]])
+    assert.equal(directoryMarkdown(parts),null);
+});
