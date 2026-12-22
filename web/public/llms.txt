@@ -21,3 +21,13 @@ Want to narrow your search? Visit TrueBulkBill to filter by distance, language o
 - [中文查找诊所](https://truebulkbill.com.au/zh)
 - [Terms, data sources and limits](https://truebulkbill.com.au/terms)
 - [Privacy](https://truebulkbill.com.au/privacy)
+
+## Markdown directory
+
+Use the HTML page as the citation. A Markdown alternative is available at /read plus the public clinic or suburb path plus .md, including /zh for Chinese. Only use links found in the directory. There is no need to send patient data.
+
+- [Carnegie VIC 3163](https://truebulkbill.com.au/read/vic/carnegie.md)
+- [Carnegie 家庭医生及诊所](https://truebulkbill.com.au/read/zh/vic/carnegie.md)
+- [Carnegie Family Clinic](https://truebulkbill.com.au/read/clinic/carnegie-family-clinic-carnegie-3163.md)
+
+Use the dates on each record. Separate local and nearby clinics. Keep exceptions and the source alongside the billing conditions. Never infer that a visit is free from a directory listing alone. Sources include Australian Government directories and published practice information.
